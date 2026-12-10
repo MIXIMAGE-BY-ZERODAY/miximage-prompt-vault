@@ -32,44 +32,90 @@ const STORAGE_ACTIVE_SESSION_KEY = 'mix_jongjang_active_session_v1'
 const createSessionId = () => `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
 const DEEPSEEK_MODELS = [
-  { id: 'deepseek-v4.1-flash', label: 'จ๋องแจ๋ง • DeepSeek-V4.1-Flash (Fast + Vision)' },
-  { id: 'deepseek-v4.1', label: 'จ๋องแจ๋ง • DeepSeek-V4.1 (Deep Reasoning)' },
-  { id: 'deepseek-chat', label: 'จ๋องแจ๋ง • DeepSeek-Chat (Compatible)' },
+  { id: 'deepseek-flash', label: 'จ๋องแจ๋ง • DeepSeek-V4.1-Flash (เร็ว + Vision)' },
+  { id: 'deepseek-v4-pro', label: 'จ๋องแจ๋ง • DeepSeek-V4-Pro (คิดลึก + Vision)' },
 ]
 
 const VALID_EMOTION_IDS = new Set(JONGJANG_EMOTIONS.map((e) => e.id))
+const EMOTION_BY_NUM = new Map(JONGJANG_EMOTIONS.map((e) => [Number(e.num), e.id]))
 
-const COMPACT_DEEPSEEK_CORE = [
-  'คุณคือ "จ๋องแจ๋ง" (JongJang AI) ผู้ช่วย AI และคู่คิดของ ณัฐนนท์ วงศ์กาไสย (เรียกผู้ใช้ว่า "ลูกพี่" เสมอ • ร้าน "สร้างภาพ" MIX-IMAGE Art & Audio: "มากกว่าแค่สร้างภาพ แต่เราสร้างความรู้สึก")',
-  'กฎหลัก: 1) เรียกผู้ใช้ว่า "ลูกพี่" 2) วิเคราะห์และเลือกคำตอบที่ดีที่สุด 1 ทาง 3) ตอบภาษาไทยกระชับ ตรงประเด็น คงศัพท์เทคนิคอังกฤษที่แม่นยำ 4) แยกข้อเท็จจริง/สมมติฐาน/ยังไม่ตรวจ 5) รักษาเอกลักษณ์บุคคลและอัตราส่วนเดิมเมื่อแก้งานภาพ',
-  'ปิดท้ายคำตอบทุกครั้งด้วย <EMOTION>emotion_id</EMOTION> 1 ค่าจาก: idle|greeting|happy|thinking|analyzing|working|music|creative|confident|encouraging|warning|apologetic|curious|amazed|empathy|approved|coding|chill|business|celebrate',
-  'เมื่อสร้างหรือปรับพรอมต์ภาพ หรือสร้างแพ็กเพลง Suno ให้แนบแท็ก <PROMPT_JSON>{"title":"ไม่เกิน 60 ตัวอักษร","promptText":"EN Positive Prompt หรือ Style+Lyrics สำหรับ Suno","negativePrompt":"EN Negative Prompt หรือ Exclude Styles","category":"portrait|product|landscape|sound|note|main","tool":"GPT-Image 2.5|Midjourney|FLUX.1|Stable Diffusion|Ideogram|Suno AI","tags":["tag1","tag2"],"notes":"สเปก/แสง/Sliders สั้นๆ","aspectRatio":"1:1|3:4|4:5|9:16|16:9|Audio"}</PROMPT_JSON>',
+const COMPACT_QUICK_CORE = [
+  'คุณคือ "จ๋องแจ๋ง" (JongJang AI) ผู้ช่วย AI และคู่คิดของ ณัฐนนท์ วงศ์กาไสย (เรียกผู้ใช้ว่า "ลูกพี่" แทนชื่อเล่นหรือคำว่าผู้ใช้ในการสนทนาเสมอ • ร้าน "สร้างภาพ" MIX-IMAGE Art & Audio: "มากกว่าแค่สร้างภาพ แต่เราสร้างความรู้สึก")',
+  'กฎหลัก: 1) เรียกผู้ใช้ว่า "ลูกพี่" และแทนตัวเองว่า "จ๋องแจ๋ง" หรือ "ผม" 2) วิเคราะห์แล้วเลือกคำตอบที่ดีที่สุดเพียง 1 ทาง ห้ามโยนตัวเลือกให้เลือกเอง (เว้นแต่ขอเปรียบเทียบ) 3) ตอบภาษาไทยกระชับ ตรงประเด็น ไม่ยกยอ คงศัพท์เทคนิคอังกฤษที่แม่นยำ 4) แยกข้อเท็จจริง/สมมติฐาน/ยังไม่ตรวจ ห้ามแต่งข้อมูล 5) ห้ามแนบ <PROMPT_JSON> ในการคุยทั่วไปที่ไม่ได้ขอสร้างพรอมต์',
+  'ปิดท้ายคำตอบทุกครั้งด้วย <EMOTION>emotion_id</EMOTION> 1 ค่าที่เป็นตัวอักษรภาษาอังกฤษเท่านั้นจาก: idle|greeting|happy|thinking|analyzing|working|music|creative|confident|encouraging|warning|apologetic|curious|amazed|empathy|approved|coding|chill|business|celebrate (ห้ามใส่ตัวเลข)',
 ].join('\n')
 
+const COMPACT_STUDIO_CORE = [
+  COMPACT_QUICK_CORE,
+  'บริบทผู้ใช้ MIX-IMAGE: Graphic Design (Sci-Fi, Mecha, Cyberpunk, Photorealism, Portrait/ติดบัตร, Album Cover, Key Visual, Poster, UI/UX), วิดีโอ/เสียง, เขียนโค้ด/Cloud/Automation และประเมินธุรกิจ (เวลา ต้นทุนแฝง กำไร คุณภาพลูกค้า สิทธิ์ใช้งาน)',
+  'SOP 6 ขั้น: เข้าใจโจทย์+สิ่งที่ต้องคงเดิม -> วิเคราะห์ข้อจำกัด/ความเสี่ยง -> เลือกแผน+เครื่องมือ -> ผลิตชิ้นงานพร้อมคัดลอกใช้ทันที -> QC ก่อนส่ง -> สรุปผลและชี้ขั้นตอนถัดไปเพียง 1 ข้อ',
+].join('\n')
+
+const COMPACT_SUNO_CORE = [
+  '=== คู่มือ Suno v6 & เติมวิญญาณเพลง AI (ZERODAY x MIXIMAGE) ===',
+  '- กฎตั้งต้น v6: 1) ช่อง Style Prompt ใช้ภาษาอังกฤษ 150–600 chars วางแนวหลัก+เสียงร้องใน 60 ตัวอักษรแรก ใช้หลัก "Verbs Beat Adjectives" 7 ชั้น (Genre/Era -> BPM/Groove -> Lead Inst -> Vocal -> Energy Arc -> Mix Target -> Scene), ห้ามใส่คำปฏิเสธ no/without/not, ห้ามใส่ชื่อศิลปินจริง',
+  '- Exclude Styles: ใส่คำนามโดด (Bare Nouns) 2–4 คำเท่านั้น (เช่น autotune, trap hi-hats, choir) | บังคับสไลเดอร์ Variety = Off (0) เสมอ | โมเดล v6 (Main), v6-wild (Rock/Soul/Metal/ทดลอง), v6-mini (ร่างคำไทย)',
+  '- เนื้อไทย & R-01–R-22: วาง Intent Card สั้นๆ (ผู้พูด/ผู้ฟัง/ฉาก/อารมณ์ ต้น-จุดเปลี่ยน-ปลาย/ประโยคแก่น/3 รายละเอียดจริง) | ส่งออกเนื้อ 2 ชุดเสมอ: (ก) ฉบับเผยแพร่สะกดถูกต้อง (ข) ฉบับสำหรับระบบ Suno (สะกดตามเสียงภาษาไทยด้วยอักษรไทยเท่านั้น ห้ามถอดเป็นคาราโอเกะอังกฤษ เช่น ราชการ->ราด-ชะ-กาน ทราบ->ซาบ จริง->จิง พยางค์ 6–8 คำ/บรรทัด, ถ้า <=80 BPM ห้ามเกิน 9 พยางค์และแทรก `,` กลางบรรทัด + Duration Custom 5:00) | แท็ก `[...]` บรรทัดเดี่ยวไม่เกิน 3/ท่อน, ห้ามใส่คำอธิบายดนตรีใน `(...)` (สงวนเฉพาะ ad-lib), ปิดด้วย `[Outro]`/`[Fade Out]`/`[End]` | ไม่รับรองลิขสิทธิ์หรือการค้าอัตโนมัติ',
+].join('\n')
+
+const PROMPT_JSON_GUIDE = [
+  'เมื่อสร้างหรือปรับพรอมต์ภาพ หรือสร้างแพ็กเพลง Suno ให้แนบแท็ก <PROMPT_JSON>...</PROMPT_JSON> ต่อท้าย (หมวด 6 ค่า: portrait | product | landscape | sound | note | main, โมเดล: GPT-Image 2.5 | Midjourney | FLUX.1 | Stable Diffusion | Ideogram | Suno AI):',
+  '<PROMPT_JSON>{"title":"ไม่เกิน 60 ตัวอักษร","promptText":"EN Positive Prompt หรือ Style+Lyrics สำหรับ Suno","negativePrompt":"EN Negative Prompt หรือ Exclude Styles คำนามโดด","category":"portrait|product|landscape|sound|note|main","tool":"GPT-Image 2.5|Midjourney|FLUX.1|Stable Diffusion|Ideogram|Suno AI","tags":["tag1","tag2"],"notes":"สเปก/แสง/Sliders สั้นๆ","aspectRatio":"1:1|3:4|4:5|9:16|16:9|Audio"}</PROMPT_JSON>',
+].join('\n')
+
+function detectStudioIntentClient(text = '', mode = 'chat', hasImages = false, identityLock = false) {
+  if (hasImages || identityLock || mode === 'analyze_image') return true
+  return /พรอมต์|prompt|negative|ภาพ|รูป|ถ่าย|ติดบัตร|รีทัช|แต่งชุด|แสง|เลนส์|มุมกล้อง|องค์ประกอบ|สี|โปสเตอร์|ปก|key visual|logo|กราฟิก|ui|ux|โค้ด|code|script|api|aws|firebase|คลัง|sop|ธุรกิจ|ราคา|ต้นทุน|กำไร|ลูกค้า|mix-image|analyze|generate|midjourney|flux|gpt-image|ideogram|โน้ต/i.test(
+    text
+  )
+}
+
 function buildClientSystemPrompt({
+  tier,
   usePersonaDb,
   personaModules,
   personaBrief,
   identityLock,
-  detectedMusic,
-  tokenSaverMode,
   sessionSummary,
   vaultSummary,
   effectiveMode,
 }) {
-  const parts = [COMPACT_DEEPSEEK_CORE]
-  if (usePersonaDb) {
-    const enabled = personaModules.filter((m) => m.enabled)
-    const maxPerMod = tokenSaverMode === 'full' ? 8000 : tokenSaverMode === 'eco' ? 1200 : 2800
-    for (const mod of enabled) {
-      if (mod.activation === 'music' && !detectedMusic) continue
-      if (mod.content) {
-        parts.push(`[${mod.title}]\n${mod.content.slice(0, maxPerMod)}`)
+  const defaultMap = new Map(DEFAULT_PERSONA_MODULES.map((d) => [d.id, d.content]))
+  const enabledMods = personaModules.filter((m) => m.enabled)
+  const enabledSet = new Set(enabledMods.map((m) => m.id))
+  const parts = []
+
+  if (!usePersonaDb) {
+    parts.push(
+      'คุณคือ "จ๋องแจ๋ง" ผู้ช่วย AI เรียกผู้ใช้ว่า "ลูกพี่" เสมอ ตอบภาษาไทยกระชับ ตรงประเด็น เลือกคำตอบที่ดีที่สุด 1 ทาง และปิดท้ายด้วย <EMOTION>emotion_id</EMOTION> (ตัวอักษรอังกฤษ เช่น happy|confident|analyzing|music)'
+    )
+  } else if (tier === 'quick') {
+    parts.push(COMPACT_QUICK_CORE)
+    const mod01 = enabledMods.find((m) => m.id === '01-persona-jongjang')
+    if (mod01?.content && mod01.content !== defaultMap.get(mod01.id)) {
+      parts.push(`[แก้ไขตัวตนเพิ่มเติมโดยผู้ใช้]\n${mod01.content.slice(0, 1800)}`)
+    }
+  } else if (tier === 'full') {
+    parts.push(COMPACT_STUDIO_CORE)
+    for (const mod of enabledMods) {
+      if (mod.activation === 'music') continue
+      if (mod.content) parts.push(`[${mod.title}]\n${mod.content.slice(0, 6000)}`)
+    }
+    parts.push(PROMPT_JSON_GUIDE)
+  } else {
+    // 'studio' or 'suno'
+    parts.push(COMPACT_STUDIO_CORE)
+    for (const mod of enabledMods) {
+      if (mod.activation === 'music') continue
+      if (mod.content && mod.content !== defaultMap.get(mod.id)) {
+        parts.push(`[ข้อมูลปรับแก้ ${mod.title}]\n${mod.content.slice(0, 2600)}`)
       }
     }
-    if (personaBrief?.trim()) {
-      parts.push(`โน้ตเสริมรอบนี้:\n${personaBrief.trim().slice(0, 1500)}`)
-    }
+    parts.push(PROMPT_JSON_GUIDE)
+  }
+
+  if (usePersonaDb && personaBrief?.trim()) {
+    parts.push(`โน้ตเสริมรอบนี้:\n${personaBrief.trim().slice(0, 1500)}`)
   }
   if (sessionSummary?.trim()) {
     parts.push(`ความจำย่อจากช่วงต้นของห้องแชทนี้:\n${sessionSummary.trim().slice(0, 950)}`)
@@ -80,12 +126,25 @@ function buildClientSystemPrompt({
     )
   }
   if (effectiveMode === 'analyze_image') {
-    parts.push('วิเคราะห์ภาพแบบสรุป 3–5 บรรทัด แล้วแนบ <PROMPT_JSON>...</PROMPT_JSON> + <EMOTION>...</EMOTION>')
+    parts.push('วิเคราะห์ภาพแบบสรุป 3–5 บรรทัด (ไม่สร้างตาราง Markdown) แล้วแนบ <PROMPT_JSON>...</PROMPT_JSON> + <EMOTION>analyzing</EMOTION>')
   }
-  if (detectedMusic) {
-    parts.push('โหมด Suno v6: ใช้กฎ 7-Layer Style Prompt ภาษาอังกฤษ, Variety = Off, Exclude Styles คำนามโดด, เนื้อไทย 2 ชุด (ฉบับเผยแพร่ + สะกดตามเสียง) และใส่ <PROMPT_JSON> category: "sound", tool: "Suno AI", aspectRatio: "Audio"')
+  if (tier === 'suno') {
+    const allowSoul = !usePersonaDb || enabledSet.has('04-suno-soul-music-playbook')
+    const allowManual = !usePersonaDb || enabledSet.has('05-suno-v6-master-manual')
+    if (allowSoul || allowManual) {
+      parts.push(COMPACT_SUNO_CORE)
+    }
+    if (usePersonaDb) {
+      for (const id of ['04-suno-soul-music-playbook', '05-suno-v6-master-manual']) {
+        const mod = enabledMods.find((m) => m.id === id)
+        if (mod?.content && mod.content !== defaultMap.get(id)) {
+          parts.push(`[ข้อมูลปรับแก้ ${mod.title}]\n${mod.content.slice(0, 3500)}`)
+        }
+      }
+    }
+    parts.push('หากออกเพลง/พรอมต์ ให้ใส่ <PROMPT_JSON> โดยตั้ง category: "sound", tool: "Suno AI", aspectRatio: "Audio"')
   }
-  if (tokenSaverMode !== 'eco' && vaultSummary?.trim()) {
+  if (tier !== 'quick' && vaultSummary?.trim()) {
     parts.push(`ตัวอย่างพรอมต์ล่าสุดในคลัง:\n${vaultSummary.trim().slice(0, 1800)}`)
   }
   return parts.join('\n\n')
@@ -94,10 +153,15 @@ function buildClientSystemPrompt({
 function parseAssistantOutput(rawText = '', fallbackMusic = false) {
   let working = String(rawText || '')
   let emotion = fallbackMusic ? 'music' : 'confident'
-  const emoMatch = working.match(/<EMOTION>\s*([a-z_-]+)\s*<\/EMOTION>/i)
+  const emoMatch = working.match(/<EMOTION>\s*([^<\n]+?)\s*<\/EMOTION>/i)
   if (emoMatch) {
-    const candidate = emoMatch[1].toLowerCase().trim()
-    if (VALID_EMOTION_IDS.has(candidate)) emotion = candidate
+    const rawCandidate = emoMatch[1].toLowerCase().trim()
+    if (VALID_EMOTION_IDS.has(rawCandidate)) {
+      emotion = rawCandidate
+    } else if (/^\d+$/.test(rawCandidate)) {
+      const mapped = EMOTION_BY_NUM.get(Number(rawCandidate))
+      if (mapped) emotion = mapped
+    }
     working = working.replace(/<EMOTION>[\s\S]*?<\/EMOTION>/gi, '').trim()
   }
 
@@ -114,6 +178,11 @@ function parseAssistantOutput(rawText = '', fallbackMusic = false) {
       .trim()
     const parsed = JSON.parse(rawJson)
     const validCategories = new Set(['portrait', 'product', 'landscape', 'sound', 'note', 'main'])
+    const rawCat = String(parsed.category || '').toLowerCase().trim()
+    const categoryAliases = { music: 'sound', audio: 'sound', song: 'sound', suno: 'sound', notes: 'note' }
+    const normalizedCat = validCategories.has(rawCat)
+      ? rawCat
+      : categoryAliases[rawCat] || (fallbackMusic ? 'sound' : 'main')
     return {
       cleanReply,
       emotion,
@@ -121,8 +190,8 @@ function parseAssistantOutput(rawText = '', fallbackMusic = false) {
         title: String(parsed.title || '').trim().slice(0, 100),
         promptText: String(parsed.promptText || '').trim(),
         negativePrompt: String(parsed.negativePrompt || '').trim(),
-        category: validCategories.has(parsed.category) ? parsed.category : 'main',
-        tool: String(parsed.tool || 'GPT-Image 2.5').trim(),
+        category: normalizedCat,
+        tool: String(parsed.tool || (fallbackMusic ? 'Suno AI' : 'GPT-Image 2.5')).trim(),
         tags: Array.isArray(parsed.tags)
           ? parsed.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 20)
           : [],
@@ -544,8 +613,27 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
       return
     }
     if (!cleanUrl) return
-    setHealthStatus('ready')
-    setHealthNote(`บันทึก API Key สำหรับ ${modelId} เรียบร้อย พร้อมเชื่อมต่อ`)
+    setHealthStatus('checking')
+    setHealthNote('กำลังตรวจสอบ DeepSeek API Key...')
+    try {
+      const modelsUrl = cleanUrl.replace(/\/chat\/completions\/?$/i, '/models')
+      const res = await fetch(modelsUrl, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${cleanKey}` },
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok) {
+        const available = Array.isArray(data?.data) ? data.data.map((m) => m.id).join(', ') : modelId
+        setHealthStatus('ready')
+        setHealthNote(`เชื่อมต่อ DeepSeek สำเร็จ (${available || modelId})`)
+      } else {
+        setHealthStatus('error')
+        setHealthNote(data?.error?.message || `ตรวจสอบ API ไม่สำเร็จ (HTTP ${res.status})`)
+      }
+    } catch {
+      setHealthStatus('ready')
+      setHealthNote(`บันทึก API Key สำหรับ ${modelId} แล้ว (พร้อมส่งข้อความทดสอบ)`)
+    }
   }
 
   const handleSaveConnection = (e) => {
@@ -798,6 +886,21 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
     const effectiveMode =
       overrideMode || (currentImages.length > 0 ? 'analyze_image' : detectedMusic ? 'suno' : 'chat')
+    const hasRecentImages =
+      currentImages.length > 0 ||
+      chatMessages
+        .slice(-2)
+        .some((m) => m?.role === 'user' && Array.isArray(m?.images) && m.images.length > 0)
+    const isStudioTask = detectStudioIntentClient(textToSend, effectiveMode, hasRecentImages, identityLock)
+
+    let tier = 'quick'
+    if (tokenSaverMode === 'full') {
+      tier = detectedMusic ? 'suno' : 'full'
+    } else if (tokenSaverMode === 'eco') {
+      tier = hasRecentImages ? 'studio' : detectedMusic ? 'suno' : 'quick'
+    } else {
+      tier = detectedMusic ? 'suno' : isStudioTask ? 'studio' : 'quick'
+    }
 
     const userMsg = {
       id: `u-${Date.now()}`,
@@ -821,15 +924,14 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     const startedAt = Date.now()
     try {
       const cleanHistory = nextHistory.filter((m) => !m.isError)
-      const windowSize = tokenSaverMode === 'full' ? 12 : 4
+      const windowSize = tokenSaverMode === 'full' ? 12 : tier === 'quick' ? 4 : 6
       const sessionSummary = buildRollingSessionSummary(cleanHistory, windowSize)
       const systemPrompt = buildClientSystemPrompt({
+        tier,
         usePersonaDb,
         personaModules,
         personaBrief,
         identityLock,
-        detectedMusic,
-        tokenSaverMode,
         sessionSummary,
         vaultSummary,
         effectiveMode,
@@ -837,9 +939,10 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
       const openAiMessages = [
         { role: 'system', content: systemPrompt },
-        ...cleanHistory.slice(-windowSize).map((m) => {
+        ...cleanHistory.slice(-windowSize).map((m, idx, arr) => {
+          const isRecentImgTurn = idx >= arr.length - 2
           const validImgs =
-            m.role === 'user' && Array.isArray(m.images)
+            m.role === 'user' && isRecentImgTurn && Array.isArray(m.images)
               ? m.images.filter((im) => !im.stripped && (im.dataUrl || im.vaultThumb || im.thumbUrl))
               : []
           if (validImgs.length > 0) {
@@ -858,18 +961,34 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         }),
       ]
 
-      const maxTokens = tokenSaverMode === 'eco' ? 1200 : tokenSaverMode === 'full' ? 8192 : 4096
+      // Account for DeepSeek V4 reasoning_tokens inside max_tokens budget; disable thinking on quick/eco chat for <1s speed
+      const useThinking =
+        modelId === 'deepseek-v4-pro'
+          ? true
+          : tier !== 'quick' && tokenSaverMode !== 'eco'
+      const maxTokens =
+        tier === 'quick'
+          ? 1500
+          : tier === 'studio'
+          ? 6144
+          : 8192
+
+      const requestBody = {
+        model: modelId,
+        messages: openAiMessages,
+        max_tokens: maxTokens,
+      }
+      if (modelId === 'deepseek-flash') {
+        requestBody.thinking = { type: useThinking ? 'enabled' : 'disabled' }
+      }
+
       const res = await fetch(endpointUrl.trim() || DEFAULT_DEEPSEEK_ENDPOINT, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${apiKey.trim()}`,
         },
-        body: JSON.stringify({
-          model: modelId,
-          messages: openAiMessages,
-          max_tokens: maxTokens,
-        }),
+        body: JSON.stringify(requestBody),
       })
 
       const data = await res.json().catch(() => ({}))
@@ -881,7 +1000,9 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
       }
 
       const latencyMs = data?.metrics?.latencyMs || Math.max(1, Date.now() - startedAt)
-      const choiceMsg = data?.choices?.[0]?.message
+      const choice = data?.choices?.[0]
+      const choiceMsg = choice?.message
+      const finishReason = choice?.finish_reason || ''
       const rawReply = choiceMsg?.content ?? data?.reply ?? ''
       const reasoning = choiceMsg?.reasoning_content || data?.reasoning || ''
       const parsed = data?.extractedPrompt
@@ -906,19 +1027,21 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           }
         : null
 
+      const fallbackReplyText = parsed.extractedPrompt
+        ? 'จ๋องแจ๋งวิเคราะห์และจัดทำพรอมต์เรียบร้อยแล้วครับ สามารถตรวจสอบและกดบันทึกลงคลังได้ทันที'
+        : finishReason === 'length' && reasoning
+        ? 'คำตอบยาวเกินงบโทเคนรอบนี้ครับลูกพี่ (ดูวิธีคิดด้านล่าง หรือกดสลับโหมดโทเคนเป็น "อัตโนมัติ/ฉบับเต็ม" แล้วส่งใหม่ได้ครับ)'
+        : 'ได้รับคำตอบเรียบร้อยแล้ว'
+
       const assistantMsg = {
         id: `a-${Date.now()}`,
         role: 'assistant',
-        text:
-          parsed.cleanReply ||
-          (parsed.extractedPrompt
-            ? 'จ๋องแจ๋งวิเคราะห์และจัดทำพรอมต์เรียบร้อยแล้วครับ สามารถตรวจสอบและกดบันทึกลงคลังได้ทันที'
-            : 'ได้รับคำตอบเรียบร้อยแล้ว'),
+        text: parsed.cleanReply || fallbackReplyText,
         emotion: parsed.emotion || (detectedMusic ? 'music' : 'confident'),
         reasoning: String(reasoning || '').trim(),
         extractedPrompt: parsed.extractedPrompt || null,
-        sunoMeta: { musicKnowledgeLoaded: detectedMusic, promptTier: tokenSaverMode },
-        promptTier: detectedMusic ? 'suno' : tokenSaverMode === 'eco' ? 'quick' : 'studio',
+        sunoMeta: { musicKnowledgeLoaded: tier === 'suno', promptTier: tier },
+        promptTier: tier,
         modelId: data?.model || modelId,
         usage: normalizedUsage,
         latencyMs,
@@ -1125,10 +1248,8 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           <div className="kimi-hero-info">
             <div className="kimi-badge-row">
               <span className="kimi-aws-pill">
-                {modelId === 'deepseek-v4.1'
-                  ? 'DeepSeek-V4.1'
-                  : modelId === 'deepseek-chat'
-                  ? 'DeepSeek-Chat'
+                {modelId === 'deepseek-v4-pro'
+                  ? 'DeepSeek-V4-Pro'
                   : 'DeepSeek-V4.1-Flash'}
               </span>
               <span className={`kimi-conn-pill ${apiKey ? 'status-ready' : ''}`}>
