@@ -8,6 +8,7 @@ import {
   deleteCloudPrompt,
   deleteCloudSavingsTxn,
   fileToLocalPreview,
+  getLocalDateString,
   loadCloudAccounts,
   loadCloudFolders,
   loadCloudPrompts,
@@ -851,6 +852,10 @@ export const ThreeDIcon = memo(function ThreeDIcon({
   const finalSize = size || entry?.displaySize || 32
   const shouldLoadEager = eager || finalSize <= 56
 
+  useEffect(() => {
+    setImgError(false)
+  }, [name])
+
   if (!entry || imgError) {
     return <Icon name={fallback || entry?.fallback || name} className={className} />
   }
@@ -874,7 +879,9 @@ export const ThreeDIcon = memo(function ThreeDIcon({
 function formatDate(value) {
   if (!value) return 'ยังไม่ระบุ'
   try {
-    return dateShortFmt.format(new Date(value))
+    const d = new Date(value)
+    if (Number.isNaN(d.getTime())) return 'ยังไม่ระบุ'
+    return dateShortFmt.format(d)
   } catch {
     return 'ยังไม่ระบุ'
   }
@@ -1688,8 +1695,12 @@ const PromptCard = memo(function PromptCard({
                 className={`category-pill category-pill-btn ${categoryInfo.color}`}
                 onClick={(e) => {
                   e.stopPropagation()
-                  setMoveTab('categories')
-                  setShowMoveMenu((prev) => !prev)
+                  if (showMoveMenu && moveTab !== 'categories') {
+                    setMoveTab('categories')
+                  } else {
+                    setMoveTab('categories')
+                    setShowMoveMenu((prev) => !prev)
+                  }
                 }}
                 title={`คลิกเพื่อย้ายหมวดหมู่ (ปัจจุบัน: ${categoryInfo.label})`}
               >
@@ -1703,8 +1714,12 @@ const PromptCard = memo(function PromptCard({
                 className={`folder-chip-btn ${item.folder ? 'has-folder' : ''}`}
                 onClick={(e) => {
                   e.stopPropagation()
-                  setMoveTab('folders')
-                  setShowMoveMenu((prev) => !prev)
+                  if (showMoveMenu && moveTab !== 'folders') {
+                    setMoveTab('folders')
+                  } else {
+                    setMoveTab('folders')
+                    setShowMoveMenu((prev) => !prev)
+                  }
                 }}
                 title="คลิกเพื่อย้ายเข้าโฟลเดอร์ หรือจัดกลุ่ม"
               >
@@ -1910,8 +1925,12 @@ const PromptCard = memo(function PromptCard({
               className="action-btn move-action-btn"
               onClick={(e) => {
                 e.stopPropagation()
-                setMoveTab('folders')
-                setShowMoveMenu((prev) => !prev)
+                if (showMoveMenu && moveTab !== 'folders') {
+                  setMoveTab('folders')
+                } else {
+                  setMoveTab('folders')
+                  setShowMoveMenu((prev) => !prev)
+                }
               }}
               aria-label="ย้ายโฟลเดอร์หรือหมวดหมู่"
               title="กดย้ายเพื่อเลือกโฟลเดอร์ทั้งหมด หรือเปลี่ยนหมวดหมู่"
@@ -1999,6 +2018,16 @@ function PromptEditor({ item, folders = [], defaultCategory = 'main', defaultFol
   const [isDragOver, setIsDragOver] = useState(false)
   const [saving, setSaving] = useState(false)
   const fileInputRef = useRef(null)
+  const blobUrlRef = useRef('')
+
+  useEffect(() => {
+    return () => {
+      if (blobUrlRef.current) {
+        URL.revokeObjectURL(blobUrlRef.current)
+        blobUrlRef.current = ''
+      }
+    }
+  }, [])
 
   // บันทึกร่างอัตโนมัติ (Auto-save Draft) ขณะพิมพ์เพิ่มพรอมต์ใหม่ ป้องกันข้อมูลหายหากเผลอกดผิด
   useEffect(() => {
@@ -2034,12 +2063,18 @@ function PromptEditor({ item, folders = [], defaultCategory = 'main', defaultFol
   const handleFileChange = async (file) => {
     if (!file || !file.type.startsWith('image/')) return
     setImageFile(file)
+    if (blobUrlRef.current) {
+      URL.revokeObjectURL(blobUrlRef.current)
+      blobUrlRef.current = ''
+    }
     try {
       // บีบอัดภาพทันทีที่เลือก (ลดขนาดรูป 12MP–48MP จากกล้องมือถือให้เหลือ ~30KB ในหน่วยความจำ)
       const compressedDataUrl = await fileToLocalPreview(file, 760)
       setImagePreview(compressedDataUrl)
     } catch {
-      setImagePreview(URL.createObjectURL(file))
+      const nextBlob = URL.createObjectURL(file)
+      blobUrlRef.current = nextBlob
+      setImagePreview(nextBlob)
     }
   }
 
@@ -2071,9 +2106,13 @@ function PromptEditor({ item, folders = [], defaultCategory = 'main', defaultFol
         tags: form.tags
           ? form.tags.split(',').map((tag) => tag.trim()).filter(Boolean)
           : [],
-        imageUrls: imagePreview ? (imageFile ? [imagePreview] : form.imageUrls) : [],
+        imageUrls: imagePreview
+          ? imageFile || !form.imageUrls?.length
+            ? [imagePreview]
+            : form.imageUrls
+          : [],
         imageFile,
-        precompressedPreview: imageFile && imagePreview.startsWith('data:') ? imagePreview : '',
+        precompressedPreview: imagePreview && imagePreview.startsWith('data:') ? imagePreview : '',
       })
       if (!isEditing) {
         try {
@@ -2319,6 +2358,25 @@ function DetailModal({
 }) {
   const [activeTab, setActiveTab] = useState('positive')
   const [copiedType, setCopiedType] = useState('')
+
+  useEffect(() => {
+    setActiveTab('positive')
+  }, [item?.id])
+
+  useEffect(() => {
+    if (activeTab === 'negative' && !item?.negativePrompt) setActiveTab('positive')
+    if (activeTab === 'notes' && !item?.notes) setActiveTab('positive')
+  }, [activeTab, item?.negativePrompt, item?.notes])
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key !== 'Escape') return
+      if (document.querySelector('.lightbox-backdrop, .confirm-modal-backdrop')) return
+      onClose?.()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
 
   const handleCopy = (text, type) => {
     onCopy(text)
@@ -2568,6 +2626,7 @@ function isSameDay(d1, d2) {
   if (!d1 || !d2) return false
   const a = new Date(d1)
   const b = new Date(d2)
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return false
   return (
     a.getFullYear() === b.getFullYear() &&
     a.getMonth() === b.getMonth() &&
@@ -2579,6 +2638,7 @@ function formatThaiDateFull(dateVal) {
   if (!dateVal) return ''
   try {
     const d = new Date(dateVal)
+    if (Number.isNaN(d.getTime())) return ''
     return `${d.getDate()} ${THAI_MONTHS_FULL[d.getMonth()]} ${d.getFullYear() + 543}`
   } catch {
     return ''
@@ -2589,6 +2649,7 @@ function formatThaiDateShort(dateVal) {
   if (!dateVal) return ''
   try {
     const d = new Date(dateVal)
+    if (Number.isNaN(d.getTime())) return ''
     return `${d.getDate()} ${THAI_MONTHS_SHORT[d.getMonth()]}`
   } catch {
     return ''
@@ -2931,9 +2992,11 @@ function CalculatorWidget() {
     return String(rounded)
   }
 
+  const isErrorDisplay = (val) => val === 'หารด้วยศูนย์ไม่ได้' || Number.isNaN(Number(val))
+
   const inputDigit = (digit) => {
     setError('')
-    if (waitingForOperand || display === '0' || display === 'หารด้วยศูนย์ไม่ได้') {
+    if (waitingForOperand || display === '0' || isErrorDisplay(display)) {
       setDisplay(digit)
       setWaitingForOperand(false)
       return
@@ -2945,7 +3008,7 @@ function CalculatorWidget() {
 
   const inputDecimal = () => {
     setError('')
-    if (waitingForOperand) {
+    if (waitingForOperand || isErrorDisplay(display)) {
       setDisplay('0.')
       setWaitingForOperand(false)
       return
@@ -2955,7 +3018,7 @@ function CalculatorWidget() {
 
   const chooseOperation = (operation) => {
     setError('')
-    const inputValue = Number(display)
+    const inputValue = isErrorDisplay(display) ? 0 : Number(display)
     if (storedValue === null) {
       setStoredValue(inputValue)
     } else if (pendingOperation && !waitingForOperand) {
@@ -2976,7 +3039,7 @@ function CalculatorWidget() {
   }
 
   const handleEquals = () => {
-    if (storedValue === null || !pendingOperation) return
+    if (storedValue === null || !pendingOperation || isErrorDisplay(display)) return
     const result = calculate(storedValue, Number(display), pendingOperation)
     if (result === null) {
       setDisplay('หารด้วยศูนย์ไม่ได้')
@@ -2990,6 +3053,10 @@ function CalculatorWidget() {
   }
 
   const handlePercent = () => {
+    if (isErrorDisplay(display)) {
+      resetCalculator()
+      return
+    }
     setError('')
     const value = Number(display)
     setDisplay(formatResult(value / 100))
@@ -2997,13 +3064,28 @@ function CalculatorWidget() {
   }
 
   const handleSign = () => {
-    if (display === '0' || display === 'หารด้วยศูนย์ไม่ได้') return
+    if (display === '0' || isErrorDisplay(display)) return
     setDisplay(display.startsWith('-') ? display.slice(1) : `-${display}`)
+  }
+
+  const handleBackspace = () => {
+    setError('')
+    if (waitingForOperand || isErrorDisplay(display)) {
+      setDisplay('0')
+      setWaitingForOperand(false)
+      return
+    }
+    setDisplay((current) => {
+      const next = current.length > 1 ? current.slice(0, -1) : '0'
+      return next === '-' || next === '-0' ? '0' : next
+    })
   }
 
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (event) => {
+      const tag = event.target?.tagName?.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || event.target?.isContentEditable) return
       if (/^[0-9]$/.test(event.key)) inputDigit(event.key)
       else if (event.key === '.') inputDecimal()
       else if (event.key === '+') chooseOperation('+')
@@ -3012,7 +3094,7 @@ function CalculatorWidget() {
       else if (event.key === '/') chooseOperation('÷')
       else if (event.key === 'Enter' || event.key === '=') handleEquals()
       else if (event.key === 'Escape') setIsOpen(false)
-      else if (event.key === 'Backspace') setDisplay((current) => current.length > 1 ? current.slice(0, -1) : '0')
+      else if (event.key === 'Backspace') handleBackspace()
       else return
       event.preventDefault()
     }
@@ -3299,14 +3381,23 @@ function WeatherMekhaWidget() {
   const [locationName, setLocationName] = useState('กรุงเทพมหานคร')
   const [weather, setWeather] = useState(null)
   const [lastUpdated, setLastUpdated] = useState(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const fetchWeather = async (lat, lon, locLabel) => {
     try {
       const res = await fetch(
         `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,wind_speed_10m&timezone=auto`
       )
-      if (res.ok) {
+      if (res.ok && mountedRef.current) {
         const data = await res.json()
+        if (!mountedRef.current) return
         setWeather(data.current)
         setLastUpdated(new Date())
         if (locLabel) setLocationName(locLabel)
@@ -3314,7 +3405,7 @@ function WeatherMekhaWidget() {
     } catch (err) {
       console.warn('Weather fetch warning:', err)
     } finally {
-      setLoading(false)
+      if (mountedRef.current) setLoading(false)
     }
   }
 
@@ -3326,13 +3417,13 @@ function WeatherMekhaWidget() {
     }
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
+        if (!mountedRef.current) return
         const lat = pos.coords.latitude
         const lon = pos.coords.longitude
         let resolvedName = `${lat.toFixed(2)}°, ${lon.toFixed(2)}°`
         try {
           const geoRes = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=th`,
-            { headers: { 'User-Agent': 'MixImagePromptVault/2.5' } }
+            `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=th`
           )
           if (geoRes.ok) {
             const geoData = await geoRes.json()
@@ -3349,10 +3440,12 @@ function WeatherMekhaWidget() {
         } catch {
           // fallback
         }
+        if (!mountedRef.current) return
         setCoords({ lat, lon, isLiveGPS: true })
         fetchWeather(lat, lon, resolvedName)
       },
       (err) => {
+        if (!mountedRef.current) return
         console.warn('GPS position error or denied:', err)
         fetchWeather(13.7563, 100.5018, 'กรุงเทพมหานคร')
       },
@@ -3429,7 +3522,7 @@ function WeatherMekhaWidget() {
                     {weather ? `${Math.round(weather.temperature_2m)}°C` : '--°C'}
                   </div>
                   <div className="weather-hero-condition">{weatherCond.label}</div>
-                  {weather?.apparent_temperature && (
+                  {weather?.apparent_temperature != null && (
                     <div className="weather-hero-feels">
                       รู้สึกเหมือน {Math.round(weather.apparent_temperature)}°C
                     </div>
@@ -3562,13 +3655,17 @@ const AppDownloadModal = memo(function AppDownloadModal({
     flash?.('บันทึกการตั้งค่าลิงก์ดาวน์โหลดเรียบร้อยแล้ว')
   }
 
-  const handleCopyShareLink = () => {
-    const url = window.location.href.split('#')[0] || 'https://woon-miximage.github.io/mix-image-prompt-vault/'
-    try {
-      navigator.clipboard?.writeText(url)
-    } catch {
-      // fallback
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.()
     }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
+  const handleCopyShareLink = async () => {
+    const url = window.location.href.split('#')[0] || 'https://miximage-by-zeroday.github.io/miximage-prompt-vault/'
+    await safeCopyText(url)
     setCopiedLink(true)
     flash?.('คัดลอกลิงก์เว็บแอปเรียบร้อยแล้ว')
     setTimeout(() => setCopiedLink(false), 2500)
@@ -3764,7 +3861,7 @@ const AppDownloadModal = memo(function AppDownloadModal({
                       <div className="pwa-steps-guide">
                         <div className="pwa-step-item">
                           <span className="step-num">1</span>
-                          <span>เปิดเว็บ <code>woon-miximage.github.io/mix-image-prompt-vault</code> ใน Google Chrome</span>
+                          <span>เปิดเว็บ <code>miximage-by-zeroday.github.io/miximage-prompt-vault</code> ใน Google Chrome</span>
                         </div>
                         <div className="pwa-step-item">
                           <span className="step-num">2</span>
@@ -3854,7 +3951,7 @@ const AppDownloadModal = memo(function AppDownloadModal({
         <div className="download-modal-footer">
           <div className="share-web-box">
             <span className="share-label">แชร์ลิงก์เว็บแอป:</span>
-            <code className="share-url">https://woon-miximage.github.io/mix-image-prompt-vault/</code>
+            <code className="share-url">https://miximage-by-zeroday.github.io/miximage-prompt-vault/</code>
             <button
               type="button"
               className="copy-share-btn"
@@ -4612,12 +4709,23 @@ function AccountModal({ account, onClose, onSave }) {
     }
   }
 
-  const handleExpiryChange = (e) => {
-    let val = e.target.value.replace(/[^\d/]/g, '')
-    if (val.length === 2 && !val.includes('/') && form.expiry.length < 2) {
-      val = val + '/'
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.()
     }
-    if (val.length > 5) val = val.slice(0, 5)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onClose])
+
+  const handleExpiryChange = (e) => {
+    const raw = e.target.value
+    const digits = raw.replace(/\D/g, '').slice(0, 4)
+    let val = digits
+    if (digits.length > 2) {
+      val = `${digits.slice(0, 2)}/${digits.slice(2)}`
+    } else if (digits.length === 2 && form.expiry.length < raw.length) {
+      val = `${digits}/`
+    }
     setForm(f => ({ ...f, expiry: val }))
   }
 
@@ -4820,7 +4928,7 @@ function SavingsPage({ flash }) {
   const [txns, setTxns] = useState([])
   const [accounts, setAccounts] = useState([])
   const [form, setForm] = useState(() => {
-    const base = { type: 'income', amount: '', label: '', date: new Date().toISOString().slice(0, 10) }
+    const base = { type: 'income', amount: '', label: '', date: getLocalDateString() }
     try {
       const saved = sessionStorage.getItem(SAVINGS_TXN_DRAFT_KEY)
       if (saved) {
@@ -4859,26 +4967,25 @@ function SavingsPage({ flash }) {
   useEffect(() => {
     let cancelled = false
     ;(async () => {
-      try {
-        const [cloudTxns, cloudAccs] = await Promise.all([
-          loadCloudSavings().catch(() => readLocalSavings()),
-          loadCloudAccounts().catch(() => readLocalAccounts()),
-        ])
-        if (!cancelled) {
-          setTxns(cloudTxns || [])
-          writeLocalSavings(cloudTxns || [])
-          setAccounts(cloudAccs || [])
-          writeLocalAccounts(cloudAccs || [])
-          hasLoadedRef.current = true
-          setCloudSync('cloud')
-        }
-      } catch {
-        if (!cancelled) {
-          setTxns(readLocalSavings())
-          setAccounts(readLocalAccounts())
-          hasLoadedRef.current = true
-          setCloudSync('local')
-        }
+      let txnsFromCloud = true
+      let accsFromCloud = true
+      const [cloudTxns, cloudAccs] = await Promise.all([
+        loadCloudSavings().catch(() => {
+          txnsFromCloud = false
+          return readLocalSavings()
+        }),
+        loadCloudAccounts().catch(() => {
+          accsFromCloud = false
+          return readLocalAccounts()
+        }),
+      ])
+      if (!cancelled) {
+        setTxns(cloudTxns || [])
+        writeLocalSavings(cloudTxns || [])
+        setAccounts(cloudAccs || [])
+        writeLocalAccounts(cloudAccs || [])
+        hasLoadedRef.current = true
+        setCloudSync(txnsFromCloud || accsFromCloud ? 'cloud' : 'local')
       }
     })()
     return () => { cancelled = true }
@@ -4893,14 +5000,15 @@ function SavingsPage({ flash }) {
     if (hasLoadedRef.current) writeLocalAccounts(accounts)
   }, [accounts])
 
-  // ── ระบบตัดยอดอัตโนมัติเมื่อข้ามวัน (00:00) ──
+  // ── ระบบตัดยอดอัตโนมัติเมื่อข้ามวัน (00:00 เวลาท้องถิ่น) ──
   useEffect(() => {
     const checkMidnight = () => {
-      const today = new Date().toISOString().slice(0, 10)
+      if (!hasLoadedRef.current) return
+      const today = getLocalDateString(new Date())
       const lastCutoff = localStorage.getItem('savings-last-cutoff')
       if (lastCutoff === today) return
-      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
-      const yesterdayTxns = txns.filter(t => t.date === yesterday)
+      const yesterday = getLocalDateString(new Date(Date.now() - 86400000))
+      const yesterdayTxns = txns.filter(t => t.date === yesterday && !t.isCutoff)
       if (yesterdayTxns.length > 0) {
         const income = yesterdayTxns.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0)
         const expense = yesterdayTxns.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
@@ -4921,7 +5029,11 @@ function SavingsPage({ flash }) {
           })
         }
       }
-      localStorage.setItem('savings-last-cutoff', today)
+      try {
+        localStorage.setItem('savings-last-cutoff', today)
+      } catch {
+        // ignore
+      }
     }
 
     checkMidnight()
@@ -4938,11 +5050,11 @@ function SavingsPage({ flash }) {
       type: form.type,
       amount: amt,
       label: form.label.trim() || (form.type === 'income' ? 'รายรับ' : 'รายจ่าย'),
-      date: form.date,
+      date: form.date || getLocalDateString(),
       createdAt: new Date().toISOString(),
     }
     setTxns(prev => [...prev, newTxn])
-    setForm({ type: 'income', amount: '', label: '', date: new Date().toISOString().slice(0, 10) })
+    setForm({ type: 'income', amount: '', label: '', date: getLocalDateString() })
     try {
       sessionStorage.removeItem(SAVINGS_TXN_DRAFT_KEY)
     } catch {
@@ -5121,7 +5233,12 @@ function SavingsPage({ flash }) {
     const tabInfo = ACCOUNT_TYPE_TABS.find((t) => t.id === targetType)
     flash(`ย้ายไปหมวด "${tabInfo?.label || targetType}" แล้ว ✓`)
     try {
-      await updateCloudAccount(updated)
+      if (String(updated.id).startsWith('local-') || updated.id === 'kbank-main') {
+        const cloudId = await saveCloudAccount(updated)
+        setAccounts((prev) => prev.map((a) => (a.id === sourceId ? { ...updated, id: cloudId } : a)))
+      } else {
+        await updateCloudAccount(updated)
+      }
     } catch {
       // ignore
     }
@@ -5130,17 +5247,19 @@ function SavingsPage({ flash }) {
   const handleCopyNumber = async (acc) => {
     const clean = String(acc.accNumber).replace(/\D/g, '') || acc.accNumber
     await safeCopyText(clean)
-    setCopiedField(`${acc.id}-num`)
+    const key = `${acc.id}-num`
+    setCopiedField(key)
     flash(`คัดลอกเลข ${acc.accNumber} แล้ว ✓`)
-    setTimeout(() => setCopiedField(null), 2000)
+    setTimeout(() => setCopiedField((curr) => (curr === key ? null : curr)), 2000)
   }
 
   const handleCopyCvv = async (acc) => {
     const cvv = acc.cvv || '888'
     await safeCopyText(cvv)
-    setCopiedField(`${acc.id}-cvv`)
+    const key = `${acc.id}-cvv`
+    setCopiedField(key)
     flash(`คัดลอกรหัส CVV (${cvv}) แล้ว ✓`)
-    setTimeout(() => setCopiedField(null), 2000)
+    setTimeout(() => setCopiedField((curr) => (curr === key ? null : curr)), 2000)
   }
 
   const handleCopyAll = async (acc) => {
@@ -5154,9 +5273,10 @@ function SavingsPage({ flash }) {
       text = `${acc.bankName || acc.bankCode} (สมุดบัญชีเงินฝาก)\nเลขที่บัญชี: ${formatAccNumber(acc.accNumber, 'bank')}\nชื่อบัญชี: ${acc.accName}${acc.label ? `\n(${acc.label})` : ''}`
     }
     await safeCopyText(text)
-    setCopiedField(`${acc.id}-all`)
+    const key = `${acc.id}-all`
+    setCopiedField(key)
     flash('คัดลอกข้อมูลเรียบร้อยแล้ว ✓')
-    setTimeout(() => setCopiedField(null), 2000)
+    setTimeout(() => setCopiedField((curr) => (curr === key ? null : curr)), 2000)
   }
 
   // ── คำนวณยอด ──
@@ -5166,8 +5286,8 @@ function SavingsPage({ flash }) {
 
   // ── กรองตามเดือน ──
   const monthTxns = txns.filter(t => t.date?.startsWith(filterMonth)).sort((a, b) => b.createdAt?.localeCompare(a.createdAt) || 0)
-  const monthIncome = monthTxns.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0)
-  const monthExpense = monthTxns.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0)
+  const monthIncome = monthTxns.filter(t => t.type === 'income' && !t.isCutoff).reduce((s, t) => s + t.amount, 0)
+  const monthExpense = monthTxns.filter(t => t.type === 'expense' && !t.isCutoff).reduce((s, t) => s + t.amount, 0)
 
   // ── รายการเดือน ──
   const allMonths = useMemo(() => {
@@ -5568,6 +5688,20 @@ function App() {
   const gallerySectionRef = useRef(null)
   const categorySectionRef = useRef(null)
   const folderSectionRef = useRef(null)
+  const previousPageRef = useRef('home')
+
+  const openPromptEditor = useCallback((itemToEdit) => {
+    if (page !== 'add') {
+      previousPageRef.current = page
+    }
+    setEditorItem(itemToEdit)
+    setPage('add')
+  }, [page])
+
+  const closePromptEditor = useCallback(() => {
+    setEditorItem(null)
+    setPage((curr) => (curr === 'add' ? (previousPageRef.current || 'home') : curr))
+  }, [])
 
   // Shortcut Ctrl + K / Cmd + K เพื่อโฟกัสช่องค้นหาทันที
   useEffect(() => {
@@ -5617,6 +5751,7 @@ function App() {
     const hasOverlay = Boolean(
       editorItem ||
       detailItem ||
+      deleteConfirmItem ||
       lightboxImage ||
       showDownloadModal ||
       isMobileMenuOpen ||
@@ -5630,7 +5765,16 @@ function App() {
     return () => {
       document.body.style.overflow = ''
     }
-  }, [editorItem, detailItem, lightboxImage, showDownloadModal, isMobileMenuOpen, isRightDrawerOpen])
+  }, [editorItem, detailItem, deleteConfirmItem, lightboxImage, showDownloadModal, isMobileMenuOpen, isRightDrawerOpen])
+
+  useEffect(() => {
+    if (!deleteConfirmItem) return
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setDeleteConfirmItem(null)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [deleteConfirmItem])
 
   // ปิด Drawer ด้วยปุ่ม Escape (เมื่อไม่มี Modal ซ้อนอยู่) และปรับอัตโนมัติเมื่อขยายขนาดหน้าจอ
   useEffect(() => {
@@ -5655,7 +5799,7 @@ function App() {
       if (w >= 768) setIsMobileMenuOpen(false)
       if (w >= 1024) setIsRightDrawerOpen(false)
     }
-    window.addEventListener('resize', handleResize)
+    window.addEventListener('resize', handleResize, { passive: true })
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
@@ -5715,14 +5859,10 @@ function App() {
     }
   }, [toast])
 
+  // รีเซ็ตเลขหน้าการแบ่งหน้าทุกครั้งที่เปลี่ยนตัวกรอง คำค้นหา หรือหน้า
   useEffect(() => {
-    const onResize = () => {
-      if (window.innerWidth >= 768) setIsMobileMenuOpen(false)
-      if (window.innerWidth >= 1024) setIsRightDrawerOpen(false)
-    }
-    window.addEventListener('resize', onResize, { passive: true })
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
+    setGalleryPage(1)
+  }, [categoryFilter, folderFilter, quickFilter, deferredQuery, lockedDate, page, sortBy])
 
   // รวมโฟลเดอร์ที่สร้างไว้ กับโฟลเดอร์ที่ติดมากับรายการพรอมต์ โดย "แยกตามห้อง (หมวดหมู่)" ไม่ให้ปนกัน
   // คีย์ของโฟลเดอร์ = หมวดหมู่ + ชื่อ ดังนั้นชื่อเดียวกันในคนละห้องจะเป็นคนละโฟลเดอร์
@@ -5897,9 +6037,11 @@ function App() {
     try {
       const created = await saveCloudFolder({ name: clean, category: cat })
       if (created?.id && created.id !== localId) {
-        setFolders((current) =>
-          current.map((f) => (f.id === localId ? { ...f, id: created.id } : f))
-        )
+        setFolders((current) => {
+          const updated = current.map((f) => (f.id === localId ? { ...f, id: created.id } : f))
+          writeLocalFolders(updated)
+          return updated
+        })
       }
     } catch {
       // ใช้ข้อมูลโฟลเดอร์ในเครื่อง
@@ -6068,8 +6210,8 @@ function App() {
 
   const saveItem = async (draft) => {
     const payload = { ...draft, imageFile: undefined, precompressedPreview: undefined }
-    const isEditing = Boolean(editorItem?.id)
-    const editingId = editorItem?.id
+    const editingId = draft?.id || editorItem?.id || ''
+    const isEditing = Boolean(editingId)
     const finalCategory = payload.category || (categoryFilter === 'all' ? 'main' : categoryFilter)
     const finalFolder = (payload.folder || '').trim()
 
@@ -6098,12 +6240,17 @@ function App() {
         imageFile: draft.imageFile,
         precompressedPreview: draft.precompressedPreview || '',
       })
-      const next = isEditing
-        ? items.map((item) => (item.id === editingId ? saved : item))
-        : [saved, ...items]
-      setItems(next)
-      writeLocalPrompts(next)
-      setEditorItem(null)
+      setItems((prev) => {
+        const next = isEditing
+          ? prev.map((item) => (item.id === editingId ? saved : item))
+          : [saved, ...prev]
+        writeLocalPrompts(next)
+        return next
+      })
+      if (detailItem?.id === editingId) {
+        setDetailItem(saved)
+      }
+      closePromptEditor()
       flash(isEditing ? 'บันทึกการแก้ไขแล้ว' : 'บันทึกพรอมต์ใหม่แล้ว')
       setCloudState('Firebase พร้อม')
     } catch (error) {
@@ -6117,14 +6264,19 @@ function App() {
         folder: finalFolder,
         image_urls: localImage ? [localImage] : draft.imageUrls,
         updated_at: new Date().toISOString(),
-        created_at: editorItem?.createdAt || new Date().toISOString(),
+        created_at: editorItem?.createdAt || draft?.createdAt || new Date().toISOString(),
       })
-      const next = isEditing
-        ? items.map((item) => (item.id === editingId ? saved : item))
-        : [saved, ...items]
-      setItems(next)
-      writeLocalPrompts(next)
-      setEditorItem(null)
+      setItems((prev) => {
+        const next = isEditing
+          ? prev.map((item) => (item.id === editingId ? saved : item))
+          : [saved, ...prev]
+        writeLocalPrompts(next)
+        return next
+      })
+      if (detailItem?.id === editingId) {
+        setDetailItem(saved)
+      }
+      closePromptEditor()
       setCloudState('ใช้ข้อมูลในเครื่อง')
       flash(`บันทึกในเครื่องแล้ว: ${error?.message?.slice(0, 60) || 'Firebase ยังไม่พร้อม'}`)
     }
@@ -6176,6 +6328,7 @@ function App() {
     categoryFilter !== 'all' ||
     folderFilter !== 'all' ||
     quickFilter !== 'all' ||
+    Boolean(lockedDate) ||
     Boolean(query.trim())
 
   const shownItems = useMemo(() => {
@@ -6217,7 +6370,7 @@ function App() {
   }, [items])
 
   const handleFolderClick = useCallback((fName) => setFolderFilter(fName), [])
-  const handleEditItem = useCallback((current) => { setEditorItem(current); setPage('add') }, [])
+  const handleEditItem = useCallback((current) => { openPromptEditor(current) }, [openPromptEditor])
   const handleTagClick = useCallback((tag) => setQuery(tag), [])
   const handleOpenItem = useCallback((item) => setDetailItem(item), [])
 
@@ -6288,6 +6441,9 @@ function App() {
 
     setItems(nextItems)
     writeLocalPrompts(nextItems)
+    if (sortBy !== 'custom') {
+      setSortBy('custom')
+    }
     const affected = nextItems.filter((item) => {
       const orig = items.find((it) => it.id === item.id)
       return !orig || orig.sortOrder !== item.sortOrder
@@ -6401,12 +6557,11 @@ function App() {
           onSelectMenu={handleSelectMenu}
           onAdd={() => {
             setIsMobileMenuOpen(false)
-            setEditorItem({
+            openPromptEditor({
               ...emptyForm,
               category: categoryFilter === 'all' ? 'main' : categoryFilter,
               folder: activeFolderDefault,
             })
-            setPage('add')
           }}
           onOpenDownload={() => {
             setIsMobileMenuOpen(false)
@@ -6695,12 +6850,11 @@ function App() {
                       type="button"
                       className="hero-cta-btn"
                       onClick={() => {
-                        setEditorItem({
+                        openPromptEditor({
                           ...emptyForm,
                           category: categoryFilter === 'all' ? 'main' : categoryFilter,
                           folder: activeFolderDefault,
                         })
-                        setPage('add')
                       }}
                     >
                       <ThreeDIcon name="57_ai-magic" size={24} eager fallback="rocket" />
@@ -6848,7 +7002,9 @@ function App() {
                         setFolderFilter('all')
                         setQuickFilter('all')
                         setLockedDate(null)
-                        setPage(nextCat === 'all' ? 'home' : 'prompts')
+                        const nextPage = nextCat === 'all' ? 'home' : 'prompts'
+                        setPage(nextPage)
+                        setActiveMenu(nextPage)
                       }}
                       onDragOver={(e) => {
                         if (category.id === 'all') return
@@ -7160,12 +7316,11 @@ function App() {
                     type="button"
                     className="primary-button compact-button"
                     onClick={() => {
-                      setEditorItem({
+                      openPromptEditor({
                         ...emptyForm,
                         category: categoryFilter === 'all' ? 'main' : categoryFilter,
                         folder: activeFolderDefault,
                       })
-                      setPage('add')
                     }}
                   >
                     <ThreeDIcon name="18_action-create-prompt" size={20} fallback="add" />
@@ -7176,16 +7331,19 @@ function App() {
                 </div>
               </div>
 
-              {shownItems.length ? (
+              {shownItems.length ? (() => {
+                const totalGalleryPages = Math.max(1, Math.ceil(shownItems.length / 12))
+                const safeGalleryPage = Math.min(galleryPage, totalGalleryPages)
+                const pagedItems = paginateGallery
+                  ? shownItems.slice((safeGalleryPage - 1) * 12, safeGalleryPage * 12)
+                  : shownItems
+                return (
                 <>
                   <div className={`prompt-grid ${viewMode === 'list' ? 'list-view' : ''}`}>
-                    {(paginateGallery
-                      ? shownItems.slice((galleryPage - 1) * 12, galleryPage * 12)
-                      : shownItems
-                    ).map((item, index) => (
+                    {pagedItems.map((item, index) => (
                       <PromptCard
                         item={item}
-                        index={paginateGallery ? (galleryPage - 1) * 12 + index : index}
+                        index={paginateGallery ? (safeGalleryPage - 1) * 12 + index : index}
                         totalShown={shownItems.length}
                         folders={
                           categoryFilter !== 'all'
@@ -7222,21 +7380,21 @@ function App() {
                         <button
                           type="button"
                           className="page-arrow-btn"
-                          disabled={!paginateGallery || galleryPage <= 1}
+                          disabled={!paginateGallery || safeGalleryPage <= 1}
                           onClick={() => {
                             setPaginateGallery(true)
-                            setGalleryPage((p) => Math.max(1, p - 1))
+                            setGalleryPage((p) => Math.max(1, Math.min(p, totalGalleryPages) - 1))
                             gallerySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                           }}
                           aria-label="หน้าก่อนหน้า"
                         >
                           ‹
                         </button>
-                        {Array.from({ length: Math.ceil(shownItems.length / 12) }, (_, i) => i + 1).map((pNum) => (
+                        {Array.from({ length: totalGalleryPages }, (_, i) => i + 1).map((pNum) => (
                           <button
                             type="button"
                             key={pNum}
-                            className={`page-num-btn ${paginateGallery && galleryPage === pNum ? 'active' : ''}`}
+                            className={`page-num-btn ${paginateGallery && safeGalleryPage === pNum ? 'active' : ''}`}
                             onClick={() => {
                               setPaginateGallery(true)
                               setGalleryPage(pNum)
@@ -7249,11 +7407,10 @@ function App() {
                         <button
                           type="button"
                           className="page-arrow-btn"
-                          disabled={paginateGallery && galleryPage >= Math.ceil(shownItems.length / 12)}
+                          disabled={paginateGallery && safeGalleryPage >= totalGalleryPages}
                           onClick={() => {
-                            const maxPage = Math.ceil(shownItems.length / 12)
                             setPaginateGallery(true)
-                            setGalleryPage((p) => Math.min(maxPage, p + 1))
+                            setGalleryPage((p) => Math.min(totalGalleryPages, Math.min(p, totalGalleryPages) + 1))
                             gallerySectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                           }}
                           aria-label="หน้าถัดไป"
@@ -7274,7 +7431,8 @@ function App() {
                     </div>
                   )}
                 </>
-              ) : (
+                )
+              })() : (
                 <div className="empty-state">
                   <div className="empty-icon empty-3d-illustration">
                     <ThreeDIcon
@@ -7317,7 +7475,7 @@ function App() {
                         <ThreeDIcon name="02_prompt-library" size={20} fallback="prompt" /> ไปที่คลังพรอมต์ทั้งหมด ({items.length})
                       </button>
                     )}
-                    {(query || categoryFilter !== 'all' || quickFilter !== 'all' || folderFilter !== 'all') && (
+                    {(query || categoryFilter !== 'all' || quickFilter !== 'all' || folderFilter !== 'all' || lockedDate) && (
                       <button
                         type="button"
                         className="secondary-button"
@@ -7325,6 +7483,7 @@ function App() {
                           setQuery('')
                           setFolderFilter('all')
                           setQuickFilter('all')
+                          setLockedDate(null)
                         }}
                       >
                         แสดงพรอมต์ทั้งหมดในหมวดนี้
@@ -7334,12 +7493,11 @@ function App() {
                       type="button"
                       className="primary-button"
                       onClick={() => {
-                        setEditorItem({
+                        openPromptEditor({
                           ...emptyForm,
                           category: categoryFilter === 'all' ? 'main' : categoryFilter,
                           folder: activeFolderDefault,
                         })
-                        setPage('add')
                       }}
                     >
                       <ThreeDIcon name="18_action-create-prompt" size={20} fallback="add" /> เพิ่มพรอมต์ใหม่
@@ -7448,7 +7606,7 @@ function App() {
                 <div className="ai-suite-banner-text">
                   <span className="eyebrow">MIX-IMAGE AI CREATIVE SUITE</span>
                   <h2>ศูนย์รวมเครื่องมือ AI สร้างสรรค์งานภาพ เสียง วิดีโอ และโค้ด</h2>
-                  <p>เชื่อมต่อตรงสู่ จ๋องแจ๋ง AI (Kimi K3.1), Suno v6, ระบบสร้างภาพ/วิดีโอ และคลังข้อมูล Cloud</p>
+                  <p>เชื่อมต่อตรงสู่ จ๋องแจ๋ง AI (DeepSeek-V4.1-Flash), Suno v6, ระบบสร้างภาพ/วิดีโอ และคลังข้อมูล Cloud</p>
                   <button
                     type="button"
                     className="primary-button kimi-banner-launch-btn"
@@ -7469,7 +7627,7 @@ function App() {
                   { id: '56_ai-microphone', title: 'AI เสียงพากย์ (Voice Synth)', sub: 'สังเคราะห์เสียงพูดและแคปชัน', url: 'https://mix-captions.netlify.app/' },
                   { id: '52_ai-writing', title: 'AI เขียนสคริปต์ (Copywriting)', sub: 'ร่างเนื้อเพลง บทความ และสคริปต์', url: 'https://miximage-lyric.netlify.app/' },
                   { id: '53_ai-studio', title: 'AI Creative Studio', sub: 'ศูนย์กลางระบบสร้างสรรค์ MIX-IMAGE', url: 'https://miximageai.online/' },
-                  { id: '54_ai-cloud', title: 'Firebase Cloud Sync', sub: 'ซิงค์คลังพรอมต์แบบเรียลไทม์', url: 'https://woon-miximage.github.io/mix-image-prompt-vault/' },
+                  { id: '54_ai-cloud', title: 'Firebase Cloud Sync', sub: 'ซิงค์คลังพรอมต์แบบเรียลไทม์', url: 'https://miximage-by-zeroday.github.io/miximage-prompt-vault/' },
                   { id: '55_ai-google-drive', title: 'Google Drive Storage', sub: 'พื้นที่จัดเก็บไฟล์งานและเรฟเฟอเรนซ์', url: 'https://drive.google.com/' },
                   { id: '15_category-coding', title: 'AI Prompt Engineering', sub: 'โครงสร้างพารามิเตอร์และคำสั่งขั้นสูง', url: 'https://mix-promt.netlify.app/' },
                   { id: '57_ai-magic', title: 'AI Magic Enhance', sub: 'ปรับแต่งแสง สี และรีทัชภาพติดบัตร', url: 'https://miximage-photo.netlify.app/' },
@@ -7543,13 +7701,13 @@ function App() {
                 <StatCard icon="tag" icon3d="06_tags" label="หมวดหมู่" value={categories.length - 1} tone="blue" onClick={() => handleSelectMenu('categories')} />
                 <StatCard icon="folder" icon3d="04_collections" label="โปรเจกต์ / โฟลเดอร์" value={allFolders.length} tone="green" onClick={() => handleSelectMenu('projects')} />
                 <StatCard icon="heart" icon3d="03_favorites" label="รายการโปรด" value={favoritesCount} tone="orange" onClick={() => handleSelectMenu('favorites')} />
-                <StatCard icon="image" icon3d="36_workspace-image" label="มีภาพตัวอย่าง" value={imagesCount} tone="cyan" onClick={() => { setPage('prompts'); setQuickFilter('hasImage') }} />
+                <StatCard icon="image" icon3d="36_workspace-image" label="มีภาพตัวอย่าง" value={imagesCount} tone="cyan" onClick={() => { setPage('prompts'); setActiveMenu('prompts'); setQuickFilter('hasImage') }} />
               </div>
               <div className="category-visual-grid reports-category-grid" style={{ marginTop: '1.25rem' }}>
                 {categories.filter((c) => c.id !== 'all').map((cat) => {
                   const count = items.filter((it) => it.category === cat.id).length
                   return (
-                    <div key={cat.id} className="category-visual-card" onClick={() => { setCategoryFilter(cat.id); setPage('prompts') }}>
+                    <div key={cat.id} className="category-visual-card" onClick={() => { setCategoryFilter(cat.id); setPage('prompts'); setActiveMenu('prompts') }}>
                       <div className={`cat-visual-thumb cat-3d-full tone-${cat.color}`}>
                         <ThreeDIcon name={cat.icon3d || cat.icon} size={64} fallback={cat.icon} alt={cat.label} />
                       </div>
@@ -7772,12 +7930,11 @@ function App() {
       onAdd={() => {
         setIsMobileMenuOpen(false)
         setIsRightDrawerOpen(false)
-        setEditorItem({
+        openPromptEditor({
           ...emptyForm,
           category: categoryFilter === 'all' ? 'main' : categoryFilter,
           folder: activeFolderDefault,
         })
-        setPage('add')
       }}
     />
 
@@ -7787,7 +7944,7 @@ function App() {
         folders={allFolders}
         defaultCategory={editorItem?.category || (categoryFilter === 'all' ? 'main' : categoryFilter)}
         defaultFolder={editorItem?.folder || activeFolderDefault}
-        onClose={() => { setEditorItem(null); if (page === 'add') setPage('home') }}
+        onClose={closePromptEditor}
         onSave={saveItem}
       />
     )}
@@ -7798,7 +7955,7 @@ function App() {
         folders={foldersByCategory[detailItem.category] || []}
         onClose={() => setDetailItem(null)}
         onCopy={copyPromptText}
-        onEdit={(current) => { setDetailItem(null); setEditorItem(current); setPage('add') }}
+        onEdit={(current) => { setDetailItem(null); openPromptEditor(current) }}
         onDelete={deleteItem}
         onLightbox={(url) => setLightboxImage(url)}
         onMoveToCategory={moveItemToCategory}

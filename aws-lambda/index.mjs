@@ -262,16 +262,22 @@ function buildSmartSystemPrompt({
   }
 
   if (tier === 'suno') {
-    sections.push(COMPACT_SUNO_CORE)
-    if (personaOverrides?.['04-suno-soul-music-playbook']) {
+    const allowSoul = !enabledSet || enabledSet.has('04-suno-soul-music-playbook')
+    const allowManual = !enabledSet || enabledSet.has('05-suno-v6-master-manual')
+    if (allowSoul || allowManual) {
+      sections.push(COMPACT_SUNO_CORE)
+    }
+    if (allowSoul && personaOverrides?.['04-suno-soul-music-playbook']) {
       sections.push(personaOverrides['04-suno-soul-music-playbook'].slice(0, 4000))
     }
-    if (personaOverrides?.['05-suno-v6-master-manual']) {
+    if (allowManual && personaOverrides?.['05-suno-v6-master-manual']) {
       sections.push(personaOverrides['05-suno-v6-master-manual'].slice(0, 4000))
     }
-    const targeted = retrieveTargetedSunoExcerpts(latestQueryText)
-    if (targeted) {
-      sections.push('อ้างอิงเฉพาะส่วนที่ตรงโจทย์จากคู่มือ Suno v6:\n' + targeted)
+    if (allowManual) {
+      const targeted = retrieveTargetedSunoExcerpts(latestQueryText)
+      if (targeted) {
+        sections.push('อ้างอิงเฉพาะส่วนที่ตรงโจทย์จากคู่มือ Suno v6:\n' + targeted)
+      }
     }
     sections.push('หากออกเพลง/พรอมต์ ให้ใส่ <PROMPT_JSON> โดยตั้ง category: "sound", tool: "Suno AI", aspectRatio: "Audio"')
   }
@@ -284,7 +290,7 @@ function buildSmartSystemPrompt({
   if (
     tier !== 'quick' &&
     BUNDLED_KNOWLEDGE.userProfile &&
-    /โปรเจกต์เก่า|บันทึกไว้|mastering|ภาพหลอน|mix-image\.store|mix chat|วิดีโอเล่าเรื่อง/i.test(latestQueryText)
+    /โปรเจกต์เก่า|บันทึกไว้|mastering|ภาพหลอน|mix-?image\.store|mix chat|วิดีโอเล่าเรื่อง/i.test(latestQueryText)
   ) {
     const pIdx = BUNDLED_KNOWLEDGE.userProfile.indexOf('## บริบทจากงานก่อนหน้า')
     if (pIdx !== -1) {
@@ -383,7 +389,7 @@ function extractTagsAndPrompt(replyText = '', fallbackMusic = false) {
 
   try {
     let rawJson = match[1].trim()
-    rawJson = rawJson.replace(/^```json\s*/i, '').replace(/```$/i, '').trim()
+    rawJson = rawJson.replace(/^```(?:json)?\s*/i, '').replace(/```$/i, '').trim()
     const parsed = JSON.parse(rawJson)
     const validCategories = new Set(['portrait', 'product', 'landscape', 'sound', 'note', 'main'])
     return {

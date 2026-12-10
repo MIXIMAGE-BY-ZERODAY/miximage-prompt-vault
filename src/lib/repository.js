@@ -19,11 +19,34 @@ const LOCAL_KEY = 'mix-image-prompt-vault.local.v1'
 const LOCAL_FOLDERS_KEY = 'mix-image-prompt-vault.folders.v1'
 const LOCAL_SAVINGS_KEY = 'mix-image-prompt-vault.savings.v1'
 
+export const getLocalDateString = (date = new Date()) => {
+  const d = date instanceof Date ? date : new Date(date)
+  if (Number.isNaN(d.getTime())) {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  }
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+const withTimeout = (promise, ms, message) => {
+  let timerId
+  const timeoutPromise = new Promise((_, reject) => {
+    timerId = setTimeout(() => reject(new Error(message)), ms)
+  })
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timerId !== undefined) clearTimeout(timerId)
+  })
+}
+
 const asDateValue = (value) => {
   if (!value) return new Date().toISOString()
   if (typeof value?.toDate === 'function') return value.toDate().toISOString()
-  if (value instanceof Date) return value.toISOString()
-  return value
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? new Date().toISOString() : value.toISOString()
+  if (typeof value === 'string' || typeof value === 'number') {
+    const parsed = new Date(value)
+    return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString()
+  }
+  return new Date().toISOString()
 }
 
 export const normalizePrompt = (id, data = {}) => ({
@@ -114,10 +137,7 @@ export const loadCloudFolders = async () => {
         })
         .filter((f) => f.name)
     )
-    const timeoutOp = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Cloud folders timeout')), 4500)
-    )
-    return await Promise.race([fetchOp, timeoutOp])
+    return await withTimeout(fetchOp, 4500, 'Cloud folders timeout')
   } catch {
     return readLocalFolders()
   }
@@ -137,10 +157,7 @@ export const saveCloudFolder = async ({ name, category = 'all' }) => {
       category,
       createdAt: nowIso,
     }))
-    const timeoutOp = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Save cloud folder timeout')), 4000)
-    )
-    return await Promise.race([addOp, timeoutOp])
+    return await withTimeout(addOp, 4000, 'Save cloud folder timeout')
   } catch {
     return { id: `folder-${Date.now()}`, name: cleanName, category, createdAt: nowIso }
   }
@@ -189,10 +206,10 @@ export const fileToLocalPreview = (file, maxSide = 760) => new Promise((resolve,
 })
 
 export const loadCloudPrompts = async () => {
-  const snapshot = await getDocs(collection(db, COLLECTION))
-  return sortPrompts(
-    snapshot.docs.map((item) => normalizePrompt(item.id, item.data()))
+  const fetchOp = getDocs(collection(db, COLLECTION)).then((snapshot) =>
+    sortPrompts(snapshot.docs.map((item) => normalizePrompt(item.id, item.data())))
   )
+  return await withTimeout(fetchOp, 8000, 'Load cloud prompts timeout')
 }
 
 export const compressImageFile = (file, maxSide = 960, quality = 0.8) => new Promise((resolve, reject) => {
@@ -306,19 +323,17 @@ export const saveCloudPrompt = async ({ id, data, imageFile, precompressedPrevie
     payload.image_path = ''
   }
 
-  const firestoreOp = id
+  const nowIso = new Date().toISOString()
+  const isCloudId = Boolean(id && !String(id).startsWith('local-'))
+  const firestoreOp = isCloudId
     ? updateDoc(doc(db, COLLECTION, id), payload).then(() =>
-        normalizePrompt(id, { ...data, ...payload, updated_at: new Date().toISOString() })
+        normalizePrompt(id, { ...data, ...payload, updated_at: nowIso })
       )
     : addDoc(collection(db, COLLECTION), { ...payload, created_at: now }).then((created) =>
-        normalizePrompt(created.id, { ...data, ...payload, created_at: new Date().toISOString() })
+        normalizePrompt(created.id, { ...data, ...payload, created_at: nowIso, updated_at: nowIso })
       )
 
-  const timeoutOp = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error('Firestore timeout')), 6000)
-  )
-
-  return await Promise.race([firestoreOp, timeoutOp])
+  return await withTimeout(firestoreOp, 6000, 'Firestore timeout')
 }
 
 export const updateCloudPrompt = async (item) => {
@@ -342,12 +357,15 @@ export const updateCloudPromptsOrder = async (itemsToUpdate = []) => {
   await Promise.allSettled(
     itemsToUpdate
       .filter((item) => item?.id && !String(item.id).startsWith('local-'))
-      .map((item) =>
-        updateDoc(doc(db, COLLECTION, item.id), {
-          sort_order: item.sortOrder,
+      .map((item) => {
+        const patch = {
           folder: (item.folder || '').trim(),
-        })
-      )
+        }
+        if (typeof item.sortOrder === 'number' && !Number.isNaN(item.sortOrder)) {
+          patch.sort_order = item.sortOrder
+        }
+        return updateDoc(doc(db, COLLECTION, item.id), patch)
+      })
   )
 }
 
@@ -376,7 +394,7 @@ const normalizeTxn = (id, data = {}) => ({
   type: data.type || 'income', // 'income' | 'expense'
   amount: Number(data.amount) || 0,
   label: data.label || '',
-  date: data.date || new Date().toISOString().slice(0, 10), // YYYY-MM-DD
+  date: data.date || getLocalDateString(), // YYYY-MM-DD (local timezone)
   createdAt: asDateValue(data.created_at || data.createdAt),
 })
 
@@ -757,7 +775,7 @@ const normalizeChatMessage = (id, data = {}) => ({
   usage: data.usage || null,
   latencyMs: data.latencyMs || null,
   images: Array.isArray(data.images) ? data.images : [],
-  createdAt: asDateValue(data.created_at || data.createdAt),
+  createdAt: asDateValue(data.createdAt || data.created_at),
 })
 
 export const readLocalChatSessions = () => {
@@ -820,10 +838,7 @@ export const loadCloudChatSessions = async () => {
       .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
       .slice(0, 40)
   )
-  const timeoutOp = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error('Cloud chat sessions timeout')), 5000)
-  )
-  return await Promise.race([fetchOp, timeoutOp])
+  return await withTimeout(fetchOp, 5000, 'Cloud chat sessions timeout')
 }
 
 export const loadCloudChatMessages = async (sessionId) => {
@@ -831,12 +846,14 @@ export const loadCloudChatMessages = async (sessionId) => {
   const fetchOp = getDocs(collection(db, CHATS_COLLECTION, sessionId, 'messages')).then((snap) =>
     snap.docs
       .map((d) => normalizeChatMessage(d.id, d.data()))
-      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+      .sort((a, b) => {
+        const diff = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+        if (diff !== 0 && !Number.isNaN(diff)) return diff
+        if (a.role !== b.role) return a.role === 'user' ? -1 : 1
+        return String(a.id).localeCompare(String(b.id))
+      })
   )
-  const timeoutOp = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error('Cloud chat messages timeout')), 5000)
-  )
-  return await Promise.race([fetchOp, timeoutOp])
+  return await withTimeout(fetchOp, 5000, 'Cloud chat messages timeout')
 }
 
 export const saveCloudChatTurn = async ({ session, newMessages = [], allMessages = [] }) => {
@@ -931,10 +948,15 @@ export const deleteCloudChatSession = async (sessionId) => {
   }
   try {
     const msgsSnap = await getDocs(collection(db, CHATS_COLLECTION, sessionId, 'messages'))
-    const batch = writeBatch(db)
-    msgsSnap.docs.forEach((d) => batch.delete(d.ref))
-    batch.delete(doc(db, CHATS_COLLECTION, sessionId))
-    await batch.commit()
+    const docs = msgsSnap.docs
+    // Chunk deletes to stay safely under Firestore's 500 operations per batch limit
+    const CHUNK_SIZE = 450
+    for (let i = 0; i < docs.length; i += CHUNK_SIZE) {
+      const batch = writeBatch(db)
+      docs.slice(i, i + CHUNK_SIZE).forEach((d) => batch.delete(d.ref))
+      await batch.commit()
+    }
+    await deleteDoc(doc(db, CHATS_COLLECTION, sessionId))
   } catch (err) {
     console.warn('deleteCloudChatSession error:', err)
   }

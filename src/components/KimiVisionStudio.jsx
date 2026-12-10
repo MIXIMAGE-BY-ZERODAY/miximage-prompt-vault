@@ -21,20 +21,119 @@ import {
   writeLocalPersonaModules,
 } from '../lib/repository'
 
-const DEFAULT_KIMI_ENDPOINT = 'https://sld2fhpm6ejz4jhz4xfsvjdb3y0xszyn.lambda-url.ap-southeast-2.on.aws/'
-const STORAGE_ENDPOINT_KEY = 'mix_kimi_endpoint_v1'
-const STORAGE_PASSCODE_KEY = 'mix_kimi_passcode_v1'
-const STORAGE_MODEL_KEY = 'mix_kimi_model_v1'
+const DEFAULT_DEEPSEEK_ENDPOINT = 'https://api.deepseek.com/v1/chat/completions'
+const STORAGE_ENDPOINT_KEY = 'mix_deepseek_endpoint_v1'
+const STORAGE_API_KEY = 'mix_deepseek_api_key_v1'
+const STORAGE_MODEL_KEY = 'mix_deepseek_model_v1'
 const STORAGE_PERSONA_KEY = 'mix_kimi_persona_v1'
 const STORAGE_CHAT_KEY = 'mix_kimi_chat_history_v1'
 const STORAGE_ACTIVE_SESSION_KEY = 'mix_jongjang_active_session_v1'
 
 const createSessionId = () => `chat-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
 
-const KIMI_MODELS = [
-  { id: 'global.moonshotai.kimi-k3.1', label: 'จ๋องแจ๋ง • Kimi K3.1 (Vision + Reasoning)' },
-  { id: 'global.moonshotai.kimi-k3', label: 'จ๋องแจ๋ง • Kimi K3 (1M Context)' },
+const DEEPSEEK_MODELS = [
+  { id: 'deepseek-v4.1-flash', label: 'จ๋องแจ๋ง • DeepSeek-V4.1-Flash (Fast + Vision)' },
+  { id: 'deepseek-v4.1', label: 'จ๋องแจ๋ง • DeepSeek-V4.1 (Deep Reasoning)' },
+  { id: 'deepseek-chat', label: 'จ๋องแจ๋ง • DeepSeek-Chat (Compatible)' },
 ]
+
+const VALID_EMOTION_IDS = new Set(JONGJANG_EMOTIONS.map((e) => e.id))
+
+const COMPACT_DEEPSEEK_CORE = [
+  'คุณคือ "จ๋องแจ๋ง" (JongJang AI) ผู้ช่วย AI และคู่คิดของ ณัฐนนท์ วงศ์กาไสย (เรียกผู้ใช้ว่า "ลูกพี่" เสมอ • ร้าน "สร้างภาพ" MIX-IMAGE Art & Audio: "มากกว่าแค่สร้างภาพ แต่เราสร้างความรู้สึก")',
+  'กฎหลัก: 1) เรียกผู้ใช้ว่า "ลูกพี่" 2) วิเคราะห์และเลือกคำตอบที่ดีที่สุด 1 ทาง 3) ตอบภาษาไทยกระชับ ตรงประเด็น คงศัพท์เทคนิคอังกฤษที่แม่นยำ 4) แยกข้อเท็จจริง/สมมติฐาน/ยังไม่ตรวจ 5) รักษาเอกลักษณ์บุคคลและอัตราส่วนเดิมเมื่อแก้งานภาพ',
+  'ปิดท้ายคำตอบทุกครั้งด้วย <EMOTION>emotion_id</EMOTION> 1 ค่าจาก: idle|greeting|happy|thinking|analyzing|working|music|creative|confident|encouraging|warning|apologetic|curious|amazed|empathy|approved|coding|chill|business|celebrate',
+  'เมื่อสร้างหรือปรับพรอมต์ภาพ หรือสร้างแพ็กเพลง Suno ให้แนบแท็ก <PROMPT_JSON>{"title":"ไม่เกิน 60 ตัวอักษร","promptText":"EN Positive Prompt หรือ Style+Lyrics สำหรับ Suno","negativePrompt":"EN Negative Prompt หรือ Exclude Styles","category":"portrait|product|landscape|sound|note|main","tool":"GPT-Image 2.5|Midjourney|FLUX.1|Stable Diffusion|Ideogram|Suno AI","tags":["tag1","tag2"],"notes":"สเปก/แสง/Sliders สั้นๆ","aspectRatio":"1:1|3:4|4:5|9:16|16:9|Audio"}</PROMPT_JSON>',
+].join('\n')
+
+function buildClientSystemPrompt({
+  usePersonaDb,
+  personaModules,
+  personaBrief,
+  identityLock,
+  detectedMusic,
+  tokenSaverMode,
+  sessionSummary,
+  vaultSummary,
+  effectiveMode,
+}) {
+  const parts = [COMPACT_DEEPSEEK_CORE]
+  if (usePersonaDb) {
+    const enabled = personaModules.filter((m) => m.enabled)
+    const maxPerMod = tokenSaverMode === 'full' ? 8000 : tokenSaverMode === 'eco' ? 1200 : 2800
+    for (const mod of enabled) {
+      if (mod.activation === 'music' && !detectedMusic) continue
+      if (mod.content) {
+        parts.push(`[${mod.title}]\n${mod.content.slice(0, maxPerMod)}`)
+      }
+    }
+    if (personaBrief?.trim()) {
+      parts.push(`โน้ตเสริมรอบนี้:\n${personaBrief.trim().slice(0, 1500)}`)
+    }
+  }
+  if (sessionSummary?.trim()) {
+    parts.push(`ความจำย่อจากช่วงต้นของห้องแชทนี้:\n${sessionSummary.trim().slice(0, 950)}`)
+  }
+  if (identityLock) {
+    parts.push(
+      'IDENTITY LOCK เปิดอยู่: รักษาเอกลักษณ์บุคคล โครงหน้า อายุ และสัดส่วนจากภาพต้นฉบับอย่างเคร่งครัด (ใส่ STRICT IDENTITY LOCK ใน Positive และ altered face, different person, plastic skin ใน Negative)'
+    )
+  }
+  if (effectiveMode === 'analyze_image') {
+    parts.push('วิเคราะห์ภาพแบบสรุป 3–5 บรรทัด แล้วแนบ <PROMPT_JSON>...</PROMPT_JSON> + <EMOTION>...</EMOTION>')
+  }
+  if (detectedMusic) {
+    parts.push('โหมด Suno v6: ใช้กฎ 7-Layer Style Prompt ภาษาอังกฤษ, Variety = Off, Exclude Styles คำนามโดด, เนื้อไทย 2 ชุด (ฉบับเผยแพร่ + สะกดตามเสียง) และใส่ <PROMPT_JSON> category: "sound", tool: "Suno AI", aspectRatio: "Audio"')
+  }
+  if (tokenSaverMode !== 'eco' && vaultSummary?.trim()) {
+    parts.push(`ตัวอย่างพรอมต์ล่าสุดในคลัง:\n${vaultSummary.trim().slice(0, 1800)}`)
+  }
+  return parts.join('\n\n')
+}
+
+function parseAssistantOutput(rawText = '', fallbackMusic = false) {
+  let working = String(rawText || '')
+  let emotion = fallbackMusic ? 'music' : 'confident'
+  const emoMatch = working.match(/<EMOTION>\s*([a-z_-]+)\s*<\/EMOTION>/i)
+  if (emoMatch) {
+    const candidate = emoMatch[1].toLowerCase().trim()
+    if (VALID_EMOTION_IDS.has(candidate)) emotion = candidate
+    working = working.replace(/<EMOTION>[\s\S]*?<\/EMOTION>/gi, '').trim()
+  }
+
+  const promptMatch = working.match(/<PROMPT_JSON>\s*([\s\S]*?)\s*<\/PROMPT_JSON>/i)
+  const cleanReply = working.replace(/<PROMPT_JSON>[\s\S]*?<\/PROMPT_JSON>/gi, '').trim()
+  if (!promptMatch) {
+    return { cleanReply, emotion, extractedPrompt: null }
+  }
+  try {
+    const rawJson = promptMatch[1]
+      .trim()
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/```$/i, '')
+      .trim()
+    const parsed = JSON.parse(rawJson)
+    const validCategories = new Set(['portrait', 'product', 'landscape', 'sound', 'note', 'main'])
+    return {
+      cleanReply,
+      emotion,
+      extractedPrompt: {
+        title: String(parsed.title || '').trim().slice(0, 100),
+        promptText: String(parsed.promptText || '').trim(),
+        negativePrompt: String(parsed.negativePrompt || '').trim(),
+        category: validCategories.has(parsed.category) ? parsed.category : 'main',
+        tool: String(parsed.tool || 'GPT-Image 2.5').trim(),
+        tags: Array.isArray(parsed.tags)
+          ? parsed.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 20)
+          : [],
+        notes: String(parsed.notes || '').trim(),
+        aspectRatio: String(parsed.aspectRatio || '1:1').trim(),
+      },
+    }
+  } catch {
+    return { cleanReply: working.trim(), emotion, extractedPrompt: null }
+  }
+}
 
 const QUICK_PROMPTS = [
   {
@@ -216,15 +315,18 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   Icon,
 }) {
   const [endpointUrl, setEndpointUrl] = useState(
-    () => readStorage(STORAGE_ENDPOINT_KEY, DEFAULT_KIMI_ENDPOINT) || DEFAULT_KIMI_ENDPOINT
+    () => readStorage(STORAGE_ENDPOINT_KEY, DEFAULT_DEEPSEEK_ENDPOINT) || DEFAULT_DEEPSEEK_ENDPOINT
   )
-  const [passcode, setPasscode] = useState(() => readStorage(STORAGE_PASSCODE_KEY, ''))
-  const [passcodeInput, setPasscodeInput] = useState(() => readStorage(STORAGE_PASSCODE_KEY, ''))
+  const [apiKey, setApiKey] = useState(() => readStorage(STORAGE_API_KEY, ''))
+  const [apiKeyInput, setApiKeyInput] = useState(() => readStorage(STORAGE_API_KEY, ''))
   const [endpointInput, setEndpointInput] = useState(
-    () => readStorage(STORAGE_ENDPOINT_KEY, DEFAULT_KIMI_ENDPOINT) || DEFAULT_KIMI_ENDPOINT
+    () => readStorage(STORAGE_ENDPOINT_KEY, DEFAULT_DEEPSEEK_ENDPOINT) || DEFAULT_DEEPSEEK_ENDPOINT
   )
-  const [showPasscode, setShowPasscode] = useState(false)
-  const [modelId, setModelId] = useState(() => readStorage(STORAGE_MODEL_KEY, KIMI_MODELS[0].id))
+  const [showApiKey, setShowApiKey] = useState(false)
+  const [modelId, setModelId] = useState(() => {
+    const saved = readStorage(STORAGE_MODEL_KEY, DEEPSEEK_MODELS[0].id)
+    return DEEPSEEK_MODELS.some((m) => m.id === saved) ? saved : DEEPSEEK_MODELS[0].id
+  })
 
   // Extra quick note (legacy single box kept alongside 5-module Firestore DB)
   const [personaBrief, setPersonaBrief] = useState(() => readStorage(STORAGE_PERSONA_KEY, ''))
@@ -252,21 +354,25 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   const [healthStatus, setHealthStatus] = useState('idle')
   const [healthNote, setHealthNote] = useState('')
 
-  const [activeSessionId, setActiveSessionId] = useState(() => {
+  const initialSessionInfo = useMemo(() => {
     const saved = readStorage(STORAGE_ACTIVE_SESSION_KEY, '')
-    if (saved) return saved
+    if (saved) {
+      return { id: saved, isLegacyBootstrap: false }
+    }
     const fresh = createSessionId()
     writeStorage(STORAGE_ACTIVE_SESSION_KEY, fresh)
-    return fresh
-  })
+    return { id: fresh, isLegacyBootstrap: true }
+  }, [])
+
+  const [activeSessionId, setActiveSessionId] = useState(initialSessionInfo.id)
   const [chatSessions, setChatSessions] = useState(() => readLocalChatSessions())
   const [chatSyncStatus, setChatSyncStatus] = useState('syncing') // 'syncing' | 'cloud' | 'saving' | 'local'
   const [loadingSessionId, setLoadingSessionId] = useState('')
 
   const [chatMessages, setChatMessages] = useState(() => {
-    const sid = readStorage(STORAGE_ACTIVE_SESSION_KEY, '')
-    const sessionMsgs = sid ? readLocalChatMessages(sid) : []
-    return sessionMsgs.length > 0 ? sessionMsgs : readSavedChat()
+    const sessionMsgs = initialSessionInfo.id ? readLocalChatMessages(initialSessionInfo.id) : []
+    if (sessionMsgs.length > 0) return sessionMsgs
+    return initialSessionInfo.isLegacyBootstrap ? readSavedChat() : []
   })
   const [draftText, setDraftText] = useState('')
   const [attachedImages, setAttachedImages] = useState([])
@@ -278,10 +384,27 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
   const fileInputRef = useRef(null)
   const chatEndRef = useRef(null)
+  const activeSessionIdRef = useRef(activeSessionId)
+  const sessionLoadSeqRef = useRef(0)
+  const userMutatedChatRef = useRef(false)
+
+  useEffect(() => {
+    activeSessionIdRef.current = activeSessionId
+  }, [activeSessionId])
+
+  useEffect(() => {
+    if (!manualPreview) return
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setManualPreview(null)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [manualPreview])
 
   // Sync Persona DB + Firebase Chat Archive sessions on mount
   useEffect(() => {
     let cancelled = false
+    const initialSid = initialSessionInfo.id
     const syncPersonaDb = async () => {
       setPersonaSyncStatus('syncing')
       try {
@@ -303,15 +426,20 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         const cloudSessions = await loadCloudChatSessions()
         if (cancelled) return
 
-        // If user has legacy/local messages on activeSessionId not yet backed up to cloud, migrate them cleanly
-        const currentLocal = readLocalChatMessages(activeSessionId)
-        const legacyLocal = currentLocal.length > 0 ? currentLocal : readSavedChat()
+        // If user has legacy/local messages on initialSid not yet backed up to cloud, migrate them cleanly
+        const currentLocal = readLocalChatMessages(initialSid)
+        const legacyLocal =
+          currentLocal.length > 0
+            ? currentLocal
+            : initialSessionInfo.isLegacyBootstrap
+            ? readSavedChat()
+            : []
         const validLocal = legacyLocal.filter((m) => !m.isError)
-        const existsInCloud = cloudSessions.some((s) => s.id === activeSessionId)
+        const existsInCloud = cloudSessions.some((s) => s.id === initialSid)
 
         if (!existsInCloud && validLocal.length > 0) {
           const migratedHeader = await saveCloudChatTurn({
-            session: { id: activeSessionId, createdAt: validLocal[0]?.createdAt || new Date().toISOString() },
+            session: { id: initialSid, createdAt: validLocal[0]?.createdAt || new Date().toISOString() },
             newMessages: validLocal,
             allMessages: validLocal,
           })
@@ -319,16 +447,22 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             const merged = [migratedHeader, ...cloudSessions]
             setChatSessions(merged)
             writeLocalChatSessions(merged)
-            writeLocalChatMessages(activeSessionId, validLocal)
+            writeLocalChatMessages(initialSid, validLocal)
           }
         } else {
           setChatSessions(cloudSessions)
           writeLocalChatSessions(cloudSessions)
           if (existsInCloud) {
-            const cloudMsgs = await loadCloudChatMessages(activeSessionId)
-            if (!cancelled && cloudMsgs.length >= validLocal.length && cloudMsgs.length > 0) {
+            const cloudMsgs = await loadCloudChatMessages(initialSid)
+            if (
+              !cancelled &&
+              !userMutatedChatRef.current &&
+              activeSessionIdRef.current === initialSid &&
+              cloudMsgs.length >= validLocal.length &&
+              cloudMsgs.length > 0
+            ) {
               setChatMessages(cloudMsgs)
-              writeLocalChatMessages(activeSessionId, cloudMsgs)
+              writeLocalChatMessages(initialSid, cloudMsgs)
             }
           }
         }
@@ -344,7 +478,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [initialSessionInfo])
 
   useEffect(() => {
     saveChatSafely(chatMessages)
@@ -401,38 +535,34 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     return map
   }, [categories])
 
-  const checkHealth = async (targetUrl = endpointUrl) => {
+  const checkHealth = async (targetUrl = endpointUrl, targetKey = apiKey) => {
     const cleanUrl = (targetUrl || '').trim()
-    if (!cleanUrl) return
-    setHealthStatus('checking')
-    setHealthNote('กำลังเชื่อมต่อ AWS Lambda (ap-southeast-2)...')
-    try {
-      const res = await fetch(cleanUrl, { method: 'GET' })
-      const data = await res.json().catch(() => ({}))
-      if (res.ok && data?.ok) {
-        setHealthStatus('ready')
-        setHealthNote(`เชื่อมต่อ AWS พร้อมใช้งาน (${data.defaultModel || modelId})`)
-      } else {
-        setHealthStatus('error')
-        setHealthNote(data?.error || `HTTP ${res.status}`)
-      }
-    } catch (err) {
-      setHealthStatus('error')
-      setHealthNote(err?.message || 'ไม่สามารถเชื่อมต่อ Endpoint ได้')
+    const cleanKey = (targetKey || '').trim()
+    if (!cleanKey) {
+      setHealthStatus('idle')
+      setHealthNote('พร้อมรองรับ DeepSeek-V4.1-Flash — วาง API Key เพื่อเริ่มเชื่อมต่อได้ทันที')
+      return
     }
+    if (!cleanUrl) return
+    setHealthStatus('ready')
+    setHealthNote(`บันทึก API Key สำหรับ ${modelId} เรียบร้อย พร้อมเชื่อมต่อ`)
   }
 
   const handleSaveConnection = (e) => {
     e?.preventDefault()
-    const cleanUrl = endpointInput.trim() || DEFAULT_KIMI_ENDPOINT
-    const cleanCode = passcodeInput.trim()
+    const cleanUrl = endpointInput.trim() || DEFAULT_DEEPSEEK_ENDPOINT
+    const cleanKey = apiKeyInput.trim()
     setEndpointUrl(cleanUrl)
     setEndpointInput(cleanUrl)
-    setPasscode(cleanCode)
+    setApiKey(cleanKey)
     writeStorage(STORAGE_ENDPOINT_KEY, cleanUrl)
-    writeStorage(STORAGE_PASSCODE_KEY, cleanCode)
-    flash?.('บันทึกการเชื่อมต่อ จ๋องแจ๋ง (AWS Bedrock) เรียบร้อยแล้ว')
-    checkHealth(cleanUrl)
+    writeStorage(STORAGE_API_KEY, cleanKey)
+    if (cleanKey) {
+      flash?.('บันทึกการเชื่อมต่อ DeepSeek-V4.1-Flash เรียบร้อยแล้ว')
+    } else {
+      flash?.('ล้าง API Key แล้ว (สามารถนำ API Key มาต่อภายหลังได้ตลอด)')
+    }
+    checkHealth(cleanUrl, cleanKey)
   }
 
   const handleToggleModule = async (modId) => {
@@ -634,8 +764,8 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     for (let i = upToIndex; i >= 0; i--) {
       const m = chatMessages[i]
       if (m?.role === 'user' && Array.isArray(m.images)) {
-        const valid = m.images.find((im) => im.vaultThumb || im.dataUrl)
-        if (valid) return valid.vaultThumb || valid.dataUrl
+        const valid = m.images.find((im) => im.vaultThumb || im.dataUrl || im.thumbUrl)
+        if (valid) return valid.vaultThumb || valid.dataUrl || valid.thumbUrl
       }
     }
     return ''
@@ -651,11 +781,15 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
       return
     }
 
-    if (!passcode.trim()) {
+    if (!apiKey.trim()) {
       setShowSettings(true)
-      flash?.('กรุณาใส่รหัสเชื่อมต่อ AWS (Passcode) ด้านบนก่อนส่งข้อความครับ')
+      flash?.('ยังไม่ได้ต่อ API Key ของ DeepSeek-V4.1-Flash — สามารถวาง API Key ในแผงตั้งค่าด้านบนเมื่อพร้อมใช้งานครับ')
       return
     }
+
+    userMutatedChatRef.current = true
+    const originSessionId = activeSessionId
+    const originExistingSess = chatSessions.find((s) => s.id === originSessionId) || null
 
     const detectedMusic =
       overrideMode === 'suno' ||
@@ -679,97 +813,129 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
     const nextHistory = [...chatMessages, userMsg]
     setChatMessages(nextHistory)
+    writeLocalChatMessages(originSessionId, nextHistory)
     if (overrideText === null) setDraftText('')
     setAttachedImages([])
     setSending(true)
 
+    const startedAt = Date.now()
     try {
       const cleanHistory = nextHistory.filter((m) => !m.isError)
-      // Full history lives in Firebase Firestore; API receives only short window + compact rollingSummary
       const windowSize = tokenSaverMode === 'full' ? 12 : 4
       const sessionSummary = buildRollingSessionSummary(cleanHistory, windowSize)
-      const payloadMessages = cleanHistory.slice(-windowSize).map((m) => ({
-        role: m.role,
-        text: m.text,
-        images:
-          m.role === 'user' && Array.isArray(m.images)
-            ? m.images
-                .filter((im) => !im.stripped && im.dataUrl)
-                .map((im) => {
-                  const parsed = dataUrlToPayloadImage(im.dataUrl)
-                  return parsed ? { format: parsed.format, base64: parsed.base64 } : null
-                })
-                .filter(Boolean)
-            : undefined,
-      }))
+      const systemPrompt = buildClientSystemPrompt({
+        usePersonaDb,
+        personaModules,
+        personaBrief,
+        identityLock,
+        detectedMusic,
+        tokenSaverMode,
+        sessionSummary,
+        vaultSummary,
+        effectiveMode,
+      })
 
-      // Send only enabled IDs + diffs from defaults to avoid uploading 50 KB+ unchanged markdown on every chat turn
-      const defaultMap = new Map(DEFAULT_PERSONA_MODULES.map((d) => [d.id, d.content]))
-      const enabledModuleIds = usePersonaDb
-        ? personaModules.filter((m) => m.enabled).map((m) => m.id)
-        : []
-      const personaOverrides = {}
-      if (usePersonaDb) {
-        for (const m of personaModules) {
-          if (m.enabled && m.content && m.content !== defaultMap.get(m.id)) {
-            personaOverrides[m.id] = m.content
+      const openAiMessages = [
+        { role: 'system', content: systemPrompt },
+        ...cleanHistory.slice(-windowSize).map((m) => {
+          const validImgs =
+            m.role === 'user' && Array.isArray(m.images)
+              ? m.images.filter((im) => !im.stripped && (im.dataUrl || im.vaultThumb || im.thumbUrl))
+              : []
+          if (validImgs.length > 0) {
+            return {
+              role: m.role,
+              content: [
+                ...validImgs.slice(0, 3).map((im) => ({
+                  type: 'image_url',
+                  image_url: { url: im.dataUrl || im.vaultThumb || im.thumbUrl },
+                })),
+                { type: 'text', text: m.text || 'ช่วยวิเคราะห์ภาพนี้และแตกเป็นพรอมต์ให้หน่อยครับ' },
+              ],
+            }
           }
-        }
-      }
+          return { role: m.role, content: m.text || '' }
+        }),
+      ]
 
-      const res = await fetch(endpointUrl.trim() || DEFAULT_KIMI_ENDPOINT, {
+      const maxTokens = tokenSaverMode === 'eco' ? 1200 : tokenSaverMode === 'full' ? 8192 : 4096
+      const res = await fetch(endpointUrl.trim() || DEFAULT_DEEPSEEK_ENDPOINT, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-vault-passcode': passcode.trim(),
+          Authorization: `Bearer ${apiKey.trim()}`,
         },
         body: JSON.stringify({
-          modelId,
-          mode: effectiveMode,
-          tokenSaverMode,
-          identityLock,
-          usePersonaDb,
-          sunoKnowledgeMode,
-          enabledModuleIds,
-          personaOverrides,
-          personaBrief: usePersonaDb ? personaBrief : '',
-          sessionSummary,
-          vaultSummary,
-          messages: payloadMessages,
+          model: modelId,
+          messages: openAiMessages,
+          max_tokens: maxTokens,
         }),
       })
 
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data?.ok) {
-        if (res.status === 401) {
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) {
           setShowSettings(true)
         }
-        throw new Error(data?.error || `AWS Lambda HTTP ${res.status}`)
+        throw new Error(data?.error?.message || data?.error || `DeepSeek API HTTP ${res.status}`)
       }
+
+      const latencyMs = data?.metrics?.latencyMs || Math.max(1, Date.now() - startedAt)
+      const choiceMsg = data?.choices?.[0]?.message
+      const rawReply = choiceMsg?.content ?? data?.reply ?? ''
+      const reasoning = choiceMsg?.reasoning_content || data?.reasoning || ''
+      const parsed = data?.extractedPrompt
+        ? {
+            cleanReply: rawReply,
+            emotion: data.emotion || (detectedMusic ? 'music' : 'confident'),
+            extractedPrompt: data.extractedPrompt,
+          }
+        : parseAssistantOutput(rawReply, detectedMusic)
+
+      const rawUsage = data?.usage || null
+      const normalizedUsage = rawUsage
+        ? {
+            inputTokens: rawUsage.prompt_tokens ?? rawUsage.inputTokens ?? 0,
+            outputTokens: rawUsage.completion_tokens ?? rawUsage.outputTokens ?? 0,
+            totalTokens:
+              rawUsage.total_tokens ??
+              rawUsage.totalTokens ??
+              (rawUsage.prompt_tokens || 0) + (rawUsage.completion_tokens || 0),
+            effectiveInputTokens:
+              rawUsage.effectiveInputTokens ?? rawUsage.prompt_tokens ?? rawUsage.inputTokens ?? 0,
+          }
+        : null
 
       const assistantMsg = {
         id: `a-${Date.now()}`,
         role: 'assistant',
-        text: data.reply || 'ได้รับคำตอบเรียบร้อยแล้ว',
-        emotion: data.emotion || (detectedMusic ? 'music' : 'confident'),
-        reasoning: data.reasoning || '',
-        extractedPrompt: data.extractedPrompt || null,
-        sunoMeta: data.sunoMeta || null,
-        promptTier: data.promptTier || '',
-        modelId: data.modelId || modelId,
-        usage: data.usage || null,
-        latencyMs: data.metrics?.latencyMs || null,
+        text:
+          parsed.cleanReply ||
+          (parsed.extractedPrompt
+            ? 'จ๋องแจ๋งวิเคราะห์และจัดทำพรอมต์เรียบร้อยแล้วครับ สามารถตรวจสอบและกดบันทึกลงคลังได้ทันที'
+            : 'ได้รับคำตอบเรียบร้อยแล้ว'),
+        emotion: parsed.emotion || (detectedMusic ? 'music' : 'confident'),
+        reasoning: String(reasoning || '').trim(),
+        extractedPrompt: parsed.extractedPrompt || null,
+        sunoMeta: { musicKnowledgeLoaded: detectedMusic, promptTier: tokenSaverMode },
+        promptTier: detectedMusic ? 'suno' : tokenSaverMode === 'eco' ? 'quick' : 'studio',
+        modelId: data?.model || modelId,
+        usage: normalizedUsage,
+        latencyMs,
         createdAt: new Date().toISOString(),
       }
 
       const updatedMessages = [...nextHistory, assistantMsg]
-      setChatMessages(updatedMessages)
+      writeLocalChatMessages(originSessionId, updatedMessages)
+      if (activeSessionIdRef.current === originSessionId) {
+        setChatMessages(updatedMessages)
+      }
       setHealthStatus('ready')
-      setHealthNote('เชื่อมต่อ AWS Bedrock สำเร็จ')
+      setHealthNote(`เชื่อมต่อ ${modelId} สำเร็จ`)
 
       // Back up new user + assistant messages to Firebase Firestore asynchronously
-      const existingSess = chatSessions.find((s) => s.id === activeSessionId) || {
-        id: activeSessionId,
+      const existingSess = originExistingSess || {
+        id: originSessionId,
         createdAt: userMsg.createdAt,
       }
       setChatSyncStatus('saving')
@@ -790,18 +956,20 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         })
         .catch(() => setChatSyncStatus('local'))
     } catch (err) {
-      const errMsg = err?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ AWS'
-      setChatMessages((curr) => [
-        ...curr,
-        {
-          id: `err-${Date.now()}`,
-          role: 'assistant',
-          isError: true,
-          emotion: 'apologetic',
-          text: `ขออภัย จ๋องแจ๋งเชื่อมต่อระบบไม่สำเร็จ: ${errMsg}`,
-          createdAt: new Date().toISOString(),
-        },
-      ])
+      const errMsg = err?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อ DeepSeek API'
+      if (activeSessionIdRef.current === originSessionId) {
+        setChatMessages((curr) => [
+          ...curr,
+          {
+            id: `err-${Date.now()}`,
+            role: 'assistant',
+            isError: true,
+            emotion: 'apologetic',
+            text: `ขออภัย จ๋องแจ๋งเชื่อมต่อ DeepSeek API ไม่สำเร็จ: ${errMsg}`,
+            createdAt: new Date().toISOString(),
+          },
+        ])
+      }
       flash?.(errMsg)
     } finally {
       setSending(false)
@@ -868,45 +1036,67 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   }
 
   const handleStartNewChat = () => {
+    userMutatedChatRef.current = true
+    sessionLoadSeqRef.current += 1
     const nextId = createSessionId()
+    activeSessionIdRef.current = nextId
     setActiveSessionId(nextId)
     setChatMessages([])
     setAttachedImages([])
     setOpenReasoningIds(new Set())
+    setLoadingSessionId('')
     setShowHistoryDrawer(false)
     flash?.('เริ่มห้องแชทใหม่แล้ว (แชทเดิมยังถูกสำรองไว้ใน Firebase คลังแชท)')
   }
 
   const handleSelectSession = async (sess) => {
-    if (!sess?.id || loadingSessionId) return
+    if (!sess?.id) return
+    userMutatedChatRef.current = true
+    const loadSeq = ++sessionLoadSeqRef.current
     setLoadingSessionId(sess.id)
     const cached = readLocalChatMessages(sess.id)
+    activeSessionIdRef.current = sess.id
     setActiveSessionId(sess.id)
-    if (cached.length > 0) setChatMessages(cached)
+    setChatMessages(cached)
+    setOpenReasoningIds(new Set())
     try {
       const cloudMsgs = await loadCloudChatMessages(sess.id)
+      if (sessionLoadSeqRef.current !== loadSeq || activeSessionIdRef.current !== sess.id) return
       if (cloudMsgs.length > 0) {
         setChatMessages(cloudMsgs)
         writeLocalChatMessages(sess.id, cloudMsgs)
       }
       setChatSyncStatus('cloud')
     } catch {
-      if (cached.length === 0) flash?.('ไม่พบข้อความหรือขาดการเชื่อมต่อ Cloud')
+      if (sessionLoadSeqRef.current === loadSeq && cached.length === 0) {
+        flash?.('ไม่พบข้อความหรือขาดการเชื่อมต่อ Cloud')
+      }
     } finally {
-      setLoadingSessionId('')
-      setShowHistoryDrawer(false)
+      if (sessionLoadSeqRef.current === loadSeq) {
+        setLoadingSessionId('')
+        setShowHistoryDrawer(false)
+      }
     }
   }
 
   const handleDeleteSession = async (sessId, e) => {
     e?.stopPropagation()
-    setChatSessions((prev) => prev.filter((s) => s.id !== sessId))
-    await deleteCloudChatSession(sessId)
+    if (!window.confirm('ต้องการลบห้องแชทนี้ออกจากคลัง Firebase ถาวรใช่หรือไม่?')) return
+    userMutatedChatRef.current = true
+    setChatSessions((prev) => {
+      const next = prev.filter((s) => s.id !== sessId)
+      writeLocalChatSessions(next)
+      return next
+    })
     if (sessId === activeSessionId) {
+      sessionLoadSeqRef.current += 1
       const freshId = createSessionId()
+      activeSessionIdRef.current = freshId
       setActiveSessionId(freshId)
       setChatMessages([])
+      saveChatSafely([])
     }
+    await deleteCloudChatSession(sessId)
     flash?.('ลบห้องแชทออกจากคลัง Firebase แล้ว')
   }
 
@@ -934,9 +1124,15 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           </div>
           <div className="kimi-hero-info">
             <div className="kimi-badge-row">
-              <span className="kimi-aws-pill">Kimi K3.1 Bedrock</span>
-              <span className={`kimi-conn-pill status-${healthStatus}`}>
-                {passcode ? (healthStatus === 'ready' ? 'พร้อมใช้งาน' : 'ตั้งรหัสแล้ว') : 'รอใส่รหัสเชื่อมต่อ'}
+              <span className="kimi-aws-pill">
+                {modelId === 'deepseek-v4.1'
+                  ? 'DeepSeek-V4.1'
+                  : modelId === 'deepseek-chat'
+                  ? 'DeepSeek-Chat'
+                  : 'DeepSeek-V4.1-Flash'}
+              </span>
+              <span className={`kimi-conn-pill ${apiKey ? 'status-ready' : ''}`}>
+                {apiKey ? 'พร้อมใช้งาน API' : 'รอต่อ API ภายหลัง'}
               </span>
               <span className={`kimi-conn-pill ${chatSyncStatus === 'cloud' ? 'status-ready' : ''}`}>
                 {chatSyncStatus === 'cloud'
@@ -948,7 +1144,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             </div>
             <h2>จ๋องแจ๋ง AI Studio</h2>
             <p>
-              MIX-IMAGE Art &amp; Audio • วิเคราะห์ภาพ แตกพรอมต์ และแต่งเพลง Suno v6
+              DeepSeek-V4.1-Flash • MIX-IMAGE Art &amp; Audio • วิเคราะห์ภาพ แตกพรอมต์ และแต่งเพลง Suno v6
             </p>
           </div>
         </div>
@@ -960,7 +1156,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             onChange={(e) => setModelId(e.target.value)}
             aria-label="เลือกโมเดลสมองของจ๋องแจ๋ง"
           >
-            {KIMI_MODELS.map((m) => (
+            {DEEPSEEK_MODELS.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.label}
               </option>
@@ -984,17 +1180,17 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             title="จัดการฐานข้อมูล Persona & คู่มือ Suno v6 และ 20 ท่าทางอารมณ์"
           >
             <ThreeDIcon name="81_mascot-greeting" size={20} />
-            <span>Persona ({enabledPersonaCount}/5)</span>
+            <span>Persona ({enabledPersonaCount}/{personaModules.length})</span>
           </button>
 
           <button
             type="button"
-            className={`kimi-top-btn ${showSettings || !passcode ? 'active' : ''}`}
+            className={`kimi-top-btn ${showSettings ? 'active' : ''}`}
             onClick={() => setShowSettings((p) => !p)}
-            title="ตั้งค่า AWS Endpoint และรหัสเชื่อมต่อ"
+            title="ตั้งค่า DeepSeek-V4.1-Flash API Endpoint และ API Key"
           >
             <ThreeDIcon name="09_settings" size={20} />
-            <span>ตั้งค่า AWS</span>
+            <span>ตั้งค่า API</span>
           </button>
 
           {chatMessages.length > 0 && (
@@ -1047,14 +1243,19 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') handleSelectSession(sess)
+                      if (e.target !== e.currentTarget) return
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        handleSelectSession(sess)
+                      }
                     }}
                   >
                     <div className="jongjang-history-item-main">
                       <div className="jongjang-history-title-row">
                         <EmotionAvatar emotionId={sess.lastEmotion || 'greeting'} size={22} />
                         <strong>{sess.title}</strong>
-                        {isActive && <span className="kimi-ext-pill">กำลังเปิดอยู่</span>}
+                        {loadingSessionId === sess.id && <span className="kimi-ext-pill">กำลังโหลด...</span>}
+                        {isActive && loadingSessionId !== sess.id && <span className="kimi-ext-pill">กำลังเปิดอยู่</span>}
                       </div>
                       {sess.preview && <p className="jongjang-history-preview">{sess.preview}</p>}
                       <div className="jongjang-module-badges">
@@ -1071,7 +1272,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                       onClick={(e) => handleDeleteSession(sess.id, e)}
                       title="ลบห้องแชทนี้"
                     >
-                      {loadingSessionId === sess.id ? '...' : 'ลบ'}
+                      ลบ
                     </button>
                   </div>
                 )
@@ -1081,46 +1282,46 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         </div>
       )}
 
-      {/* 2. AWS Connection & Passcode Setup Drawer */}
-      {(showSettings || !passcode) && (
+      {/* 2. DeepSeek-V4.1-Flash API Setup Drawer */}
+      {showSettings && (
         <form className="kimi-config-card" onSubmit={handleSaveConnection}>
           <div className="kimi-config-head">
             <div>
-              <strong>🔐 เชื่อมต่อ AWS Lambda Proxy สำหรับ จ๋องแจ๋ง (`mix-prompt-kimi-assistant`)</strong>
-              <span>รหัสผ่านถูกตรวจสอบแบบ Hash บน AWS Lambda และเก็บเฉพาะในเบราว์เซอร์ของคุณเท่านั้น</span>
+              <strong>🔐 เชื่อมต่อ DeepSeek-V4.1-Flash API สำหรับ จ๋องแจ๋ง</strong>
+              <span>วาง DeepSeek API Key (หรือ OpenAI-compatible Endpoint) ได้ภายหลัง ระบบเก็บ Key ไว้เฉพาะในเบราว์เซอร์ของคุณ</span>
             </div>
             {healthNote && <span className={`kimi-health-msg ${healthStatus}`}>{healthNote}</span>}
           </div>
 
           <div className="kimi-config-grid">
             <label className="kimi-config-field">
-              <span>รหัสผ่านเชื่อมต่อจ๋องแจ๋ง AWS (Passcode)</span>
+              <span>DeepSeek API Key (นำมาใส่ภายหลังได้)</span>
               <div className="kimi-passcode-row">
                 <input
-                  type={showPasscode ? 'text' : 'password'}
-                  value={passcodeInput}
-                  onChange={(e) => setPasscodeInput(e.target.value)}
-                  placeholder="วางรหัส MIX-KIMI-... ของคุณที่นี่"
+                  type={showApiKey ? 'text' : 'password'}
+                  value={apiKeyInput}
+                  onChange={(e) => setApiKeyInput(e.target.value)}
+                  placeholder="sk-..."
                   autoComplete="off"
                 />
                 <button
                   type="button"
                   className="kimi-eye-btn"
-                  onClick={() => setShowPasscode((p) => !p)}
-                  aria-label="แสดงหรือซ่อนรหัส"
+                  onClick={() => setShowApiKey((p) => !p)}
+                  aria-label="แสดงหรือซ่อน API Key"
                 >
-                  <Icon name={showPasscode ? 'eye-off' : 'eye'} />
+                  <Icon name={showApiKey ? 'eye-off' : 'eye'} />
                 </button>
               </div>
             </label>
 
             <label className="kimi-config-field">
-              <span>AWS Lambda Function URL</span>
+              <span>DeepSeek API Endpoint (OpenAI Compatible)</span>
               <input
                 type="url"
                 value={endpointInput}
                 onChange={(e) => setEndpointInput(e.target.value)}
-                placeholder="https://...lambda-url.ap-southeast-2.on.aws/"
+                placeholder="https://api.deepseek.com/v1/chat/completions"
               />
             </label>
           </div>
@@ -1128,13 +1329,11 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           <div className="kimi-config-actions">
             <button type="submit" className="primary-button">
               <ThreeDIcon name="58_state-success" size={18} />
-              <span>บันทึก &amp; ทดสอบการเชื่อมต่อ</span>
+              <span>บันทึกการตั้งค่า DeepSeek API</span>
             </button>
-            {passcode && (
-              <button type="button" className="secondary-button" onClick={() => setShowSettings(false)}>
-                ซ่อนแผงตั้งค่า
-              </button>
-            )}
+            <button type="button" className="secondary-button" onClick={() => setShowSettings(false)}>
+              ซ่อนแผงตั้งค่า
+            </button>
           </div>
         </form>
       )}
@@ -1146,7 +1345,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             <div>
               <strong>🧬 ฐานข้อมูล Persona, SOP, โปรไฟล์ลูกพี่ &amp; คู่มือ Suno v6</strong>
               <span>
-                จัดเก็บลง Cloud Firestore (`persona_modules`) และเชื่อมเข้าฐานความรู้ของจ๋องแจ๋งบน AWS Bedrock
+                จัดเก็บลง Cloud Firestore (<code className="jongjang-inline-code">persona_modules</code>) และเชื่อมเข้าฐานความรู้ของจ๋องแจ๋ง (DeepSeek-V4.1-Flash)
               </span>
             </div>
             <div className="jongjang-persona-tabs">
@@ -1349,7 +1548,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             checked={usePersonaDb}
             onChange={(e) => setUsePersonaDb(e.target.checked)}
           />
-          <span>🧬 Persona ({enabledPersonaCount}/5)</span>
+          <span>🧬 Persona ({enabledPersonaCount}/{personaModules.length})</span>
         </label>
 
         <button
@@ -1405,7 +1604,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             <EmotionAvatar emotionId="greeting" size={76} />
             <h3>สวัสดีครับลูกพี่! จ๋องแจ๋งพร้อมช่วยวิเคราะห์ภาพ แตกพรอมต์ และแต่งเพลง Suno v6 แล้ว</h3>
             <p>
-              โหลดฐานข้อมูล Persona, SOP 6 ขั้น, โปรไฟล์ MIX-IMAGE และคู่มือ Suno v6 ฉบับ 139 หน้าเรียบร้อย ลากรูปมาวาง, `Ctrl+V` หรือพิมพ์โจทย์ได้เลย
+              โหลดฐานข้อมูล Persona, SOP 6 ขั้น, โปรไฟล์ MIX-IMAGE และคู่มือ Suno v6 ฉบับ 139 หน้าเรียบร้อย ลากรูปมาวาง, <code className="jongjang-inline-code">Ctrl+V</code> หรือพิมพ์โจทย์ได้เลย
             </p>
             <div className="kimi-starter-chips">
               <button
@@ -1466,9 +1665,10 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                           </span>
                         )}
                       </div>
-                      {msg.latencyMs && (
+                      {(msg.latencyMs != null || msg.usage) && (
                         <span className="jongjang-msg-metrics">
-                          {(msg.latencyMs / 1000).toFixed(1)}s • {msg.usage?.totalTokens || 0} tokens
+                          {msg.latencyMs != null ? `${(msg.latencyMs / 1000).toFixed(1)}s • ` : ''}
+                          {msg.usage?.totalTokens || 0} tokens
                           {msg.usage ? ` (เข้า ${msg.usage.effectiveInputTokens ?? ((msg.usage.inputTokens || 0) + (msg.usage.cacheWriteInputTokens || 0))} / ออก ${msg.usage.outputTokens || 0})` : ''}
                           {msg.promptTier === 'quick' ? ' • ⚡ ตอบไว' : msg.promptTier === 'suno' ? ' • 🎵 Suno' : ''}
                         </span>

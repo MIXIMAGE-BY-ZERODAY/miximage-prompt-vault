@@ -1,4 +1,4 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
 
 $appName = "MIX Image Prompt Archive"
 $installDir = Join-Path $env:LOCALAPPDATA "Programs\MIXPromptVault"
@@ -14,6 +14,7 @@ if (!(Test-Path $sourceExe)) {
     Push-Location (Join-Path $PSScriptRoot "..\desktop-app")
     dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o (Join-Path $PSScriptRoot "..\dist-desktop")
     Pop-Location
+    $sourceExe = Join-Path $PSScriptRoot "..\dist-desktop\MIX-Prompt-Vault.exe"
 }
 
 # Create destination folder
