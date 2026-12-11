@@ -178,8 +178,15 @@ export const deleteCloudFolder = async (folderId) => {
   }
 }
 
+const isSupportedImageFile = (file) =>
+  Boolean(
+    file &&
+      (file.type?.startsWith('image/') ||
+        /\.(jpe?g|png|webp|gif|bmp|avif|jfif)$/i.test(file.name || ''))
+  )
+
 export const fileToLocalPreview = (file, maxSide = 760) => new Promise((resolve, reject) => {
-  if (!file || !file.type?.startsWith('image/')) {
+  if (!isSupportedImageFile(file)) {
     reject(new Error('ไฟล์นี้ไม่ใช่ภาพที่รองรับ'))
     return
   }
@@ -213,7 +220,7 @@ export const loadCloudPrompts = async () => {
 }
 
 export const compressImageFile = (file, maxSide = 960, quality = 0.8) => new Promise((resolve, reject) => {
-  if (!file || !file.type?.startsWith('image/')) {
+  if (!isSupportedImageFile(file)) {
     resolve(file)
     return
   }

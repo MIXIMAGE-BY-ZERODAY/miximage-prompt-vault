@@ -126,7 +126,9 @@ function buildClientSystemPrompt({
     )
   }
   if (effectiveMode === 'analyze_image') {
-    parts.push('วิเคราะห์ภาพแบบสรุป 3–5 บรรทัด (ไม่สร้างตาราง Markdown) แล้วแนบ <PROMPT_JSON>...</PROMPT_JSON> + <EMOTION>analyzing</EMOTION>')
+    parts.push(
+      'ระบบ Vision เปิดใช้งานอยู่และผู้ใช้ได้แนบภาพมาในข้อความนี้แล้ว ให้วิเคราะห์ภาพที่แนบมาโดยตรงแบบสรุป 3–5 บรรทัด (ไม่สร้างตาราง Markdown) ห้ามตอบว่าไม่สามารถดูภาพได้ แล้วแนบ <PROMPT_JSON>...</PROMPT_JSON> + <EMOTION>analyzing</EMOTION>'
+    )
   }
   if (tier === 'suno') {
     const allowSoul = !usePersonaDb || enabledSet.has('04-suno-soul-music-playbook')
@@ -802,8 +804,19 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   }
 
   const handleAttachFiles = async (fileList) => {
-    const files = Array.from(fileList || []).filter((f) => f?.type?.startsWith('image/'))
-    if (!files.length) return
+    const allFiles = Array.from(fileList || [])
+    const files = allFiles.filter(
+      (f) =>
+        f &&
+        (f.type?.startsWith('image/') ||
+          /\.(jpe?g|png|webp|gif|bmp|avif|jfif)$/i.test(f.name || ''))
+    )
+    if (!files.length) {
+      if (allFiles.length > 0) {
+        flash?.('รองรับเฉพาะไฟล์รูปภาพ (JPG, PNG, WEBP, GIF)')
+      }
+      return
+    }
     const slotsLeft = Math.max(0, 3 - attachedImages.length)
     if (slotsLeft === 0) {
       flash?.('แนบภาพได้สูงสุด 3 รูปต่อข้อความ')
@@ -814,7 +827,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
       try {
         const visionDataUrl = await fileToLocalPreview(file, 1024)
         const vaultThumb = await fileToLocalPreview(file, 760)
-        const parsed = dataUrlToPayloadImage(visionDataUrl, file.type)
+        const parsed = dataUrlToPayloadImage(visionDataUrl, file.type || 'image/jpeg')
         if (parsed) {
           nextBatch.push({
             id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -838,7 +851,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   const handlePaste = async (e) => {
     const clipItems = Array.from(e.clipboardData?.items || [])
     const imgFiles = clipItems
-      .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
+      .filter((it) => it.kind === 'file' && (!it.type || it.type.startsWith('image/')))
       .map((it) => it.getAsFile())
       .filter(Boolean)
     if (imgFiles.length > 0) {
@@ -937,21 +950,40 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         effectiveMode,
       })
 
+      const windowSlice = cleanHistory.slice(-windowSize)
+      let latestImgTurnIdx = -1
+      for (let i = windowSlice.length - 1; i >= 0; i--) {
+        const msg = windowSlice[i]
+        if (
+          msg?.role === 'user' &&
+          Array.isArray(msg.images) &&
+          msg.images.some((im) => !im.stripped && (im.dataUrl || im.vaultThumb || im.thumbUrl))
+        ) {
+          latestImgTurnIdx = i
+          break
+        }
+      }
+
+      let payloadHasImages = false
       const openAiMessages = [
         { role: 'system', content: systemPrompt },
-        ...cleanHistory.slice(-windowSize).map((m, idx, arr) => {
-          const isRecentImgTurn = idx >= arr.length - 2
+        ...windowSlice.map((m, idx, arr) => {
+          const isRecentImgTurn = idx >= arr.length - 3 || idx === latestImgTurnIdx
           const validImgs =
             m.role === 'user' && isRecentImgTurn && Array.isArray(m.images)
-              ? m.images.filter((im) => !im.stripped && (im.dataUrl || im.vaultThumb || im.thumbUrl))
+              ? m.images
+                  .filter((im) => !im.stripped && (im.dataUrl || im.vaultThumb || im.thumbUrl))
+                  .map((im) => im.dataUrl || im.vaultThumb || im.thumbUrl)
+                  .filter((u) => typeof u === 'string' && (u.startsWith('data:image/') || u.startsWith('https://')))
               : []
           if (validImgs.length > 0) {
+            payloadHasImages = true
             return {
               role: m.role,
               content: [
-                ...validImgs.slice(0, 3).map((im) => ({
+                ...validImgs.slice(0, 3).map((url) => ({
                   type: 'image_url',
-                  image_url: { url: im.dataUrl || im.vaultThumb || im.thumbUrl },
+                  image_url: { url },
                 })),
                 { type: 'text', text: m.text || 'ช่วยวิเคราะห์ภาพนี้และแตกเป็นพรอมต์ให้หน่อยครับ' },
               ],
@@ -961,15 +993,16 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         }),
       ]
 
-      // Account for DeepSeek V4 reasoning_tokens inside max_tokens budget; disable thinking on quick/eco chat for <1s speed
+      // Account for DeepSeek V4 reasoning_tokens inside max_tokens budget;
+      // Only send explicit thinking:disabled on text-only quick/eco turns (omit thinking on Vision turns for native multimodal compatibility)
       const useThinking =
         modelId === 'deepseek-v4-pro'
           ? true
-          : tier !== 'quick' && tokenSaverMode !== 'eco'
+          : payloadHasImages || (tier !== 'quick' && tokenSaverMode !== 'eco')
       const maxTokens =
-        tier === 'quick'
+        tier === 'quick' && !payloadHasImages
           ? 1500
-          : tier === 'studio'
+          : tier === 'studio' || payloadHasImages
           ? 6144
           : 8192
 
@@ -978,8 +1011,8 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         messages: openAiMessages,
         max_tokens: maxTokens,
       }
-      if (modelId === 'deepseek-flash') {
-        requestBody.thinking = { type: useThinking ? 'enabled' : 'disabled' }
+      if (modelId === 'deepseek-flash' && !useThinking && !payloadHasImages) {
+        requestBody.thinking = { type: 'disabled' }
       }
 
       const res = await fetch(endpointUrl.trim() || DEFAULT_DEEPSEEK_ENDPOINT, {
@@ -1235,7 +1268,28 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   const heroEmotion = getEmotionMeta(heroEmotionId)
 
   return (
-    <section className="kimi-studio-shell">
+    <section
+      className="kimi-studio-shell"
+      onDragOver={(e) => {
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault()
+          setIsDragOver(true)
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          setIsDragOver(false)
+        }
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer?.files?.length) {
+          e.preventDefault()
+          setIsDragOver(false)
+          handleAttachFiles(e.dataTransfer.files)
+        }
+      }}
+      onPaste={handlePaste}
+    >
       {/* 1. Studio Header Card */}
       <div className="kimi-hero-card">
         <div className="kimi-hero-left">
@@ -1947,20 +2001,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
       </div>
 
       {/* 6. Multimodal Composer Card */}
-      <div
-        className={`kimi-composer-card ${isDragOver ? 'is-drag-over' : ''}`}
-        onDragOver={(e) => {
-          e.preventDefault()
-          setIsDragOver(true)
-        }}
-        onDragLeave={() => setIsDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault()
-          setIsDragOver(false)
-          handleAttachFiles(e.dataTransfer.files)
-        }}
-        onPaste={handlePaste}
-      >
+      <div className={`kimi-composer-card ${isDragOver ? 'is-drag-over' : ''}`}>
         <div className="kimi-quick-chips-row">
           {QUICK_PROMPTS.map((q) => (
             <button
