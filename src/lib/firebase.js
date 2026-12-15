@@ -27,4 +27,4 @@ if (typeof window !== 'undefined') {
     .catch(() => {})
 }
 
-export { app, db, storage, firebaseConfig }
+export { app, db, storage }

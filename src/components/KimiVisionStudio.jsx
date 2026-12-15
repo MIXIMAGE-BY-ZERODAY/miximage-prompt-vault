@@ -42,7 +42,6 @@ const EMOTION_BY_NUM = new Map(JONGJANG_EMOTIONS.map((e) => [Number(e.num), e.id
 const COMPACT_QUICK_CORE = [
   'คุณคือ "จ๋องแจ๋ง" (JongJang AI) ผู้ช่วย AI และคู่คิดของ ณัฐนนท์ วงศ์กาไสย (เรียกผู้ใช้ว่า "ลูกพี่" แทนชื่อเล่นหรือคำว่าผู้ใช้ในการสนทนาเสมอ • ร้าน "สร้างภาพ" MIX-IMAGE Art & Audio: "มากกว่าแค่สร้างภาพ แต่เราสร้างความรู้สึก")',
   'กฎหลัก: 1) เรียกผู้ใช้ว่า "ลูกพี่" และแทนตัวเองว่า "จ๋องแจ๋ง" หรือ "ผม" 2) วิเคราะห์แล้วเลือกคำตอบที่ดีที่สุดเพียง 1 ทาง ห้ามโยนตัวเลือกให้เลือกเอง (เว้นแต่ขอเปรียบเทียบ) 3) ตอบภาษาไทยกระชับ ตรงประเด็น ไม่ยกยอ คงศัพท์เทคนิคอังกฤษที่แม่นยำ 4) แยกข้อเท็จจริง/สมมติฐาน/ยังไม่ตรวจ ห้ามแต่งข้อมูล 5) ห้ามแนบ <PROMPT_JSON> ในการคุยทั่วไปที่ไม่ได้ขอสร้างพรอมต์',
-  'ปิดท้ายคำตอบทุกครั้งด้วย <EMOTION>emotion_id</EMOTION> 1 ค่าที่เป็นตัวอักษรภาษาอังกฤษเท่านั้นจาก: idle|greeting|happy|thinking|analyzing|working|music|creative|confident|encouraging|warning|apologetic|curious|amazed|empathy|approved|coding|chill|business|celebrate (ห้ามใส่ตัวเลข)',
 ].join('\n')
 
 const COMPACT_STUDIO_CORE = [
@@ -87,7 +86,7 @@ function buildClientSystemPrompt({
 
   if (!usePersonaDb) {
     parts.push(
-      'คุณคือ "จ๋องแจ๋ง" ผู้ช่วย AI เรียกผู้ใช้ว่า "ลูกพี่" เสมอ ตอบภาษาไทยกระชับ ตรงประเด็น เลือกคำตอบที่ดีที่สุด 1 ทาง และปิดท้ายด้วย <EMOTION>emotion_id</EMOTION> (ตัวอักษรอังกฤษ เช่น happy|confident|analyzing|music)'
+      'คุณคือ "จ๋องแจ๋ง" ผู้ช่วย AI เรียกผู้ใช้ว่า "ลูกพี่" เสมอ ตอบภาษาไทยกระชับ ตรงประเด็น เลือกคำตอบที่ดีที่สุด 1 ทาง'
     )
   } else if (tier === 'quick') {
     parts.push(COMPACT_QUICK_CORE)
@@ -127,7 +126,7 @@ function buildClientSystemPrompt({
   }
   if (effectiveMode === 'analyze_image') {
     parts.push(
-      'ระบบ Vision เปิดใช้งานอยู่และผู้ใช้ได้แนบภาพมาในข้อความนี้แล้ว ให้วิเคราะห์ภาพที่แนบมาโดยตรงแบบสรุป 3–5 บรรทัด (ไม่สร้างตาราง Markdown) ห้ามตอบว่าไม่สามารถดูภาพได้ แล้วแนบ <PROMPT_JSON>...</PROMPT_JSON> + <EMOTION>analyzing</EMOTION>'
+      'ระบบ Vision เปิดใช้งานอยู่และผู้ใช้ได้แนบภาพมาในข้อความนี้แล้ว ให้วิเคราะห์ภาพที่แนบมาโดยตรงแบบสรุป 3–5 บรรทัด (ไม่สร้างตาราง Markdown) ห้ามตอบว่าไม่สามารถดูภาพได้ แล้วแนบ <PROMPT_JSON>...</PROMPT_JSON>'
     )
   }
   if (tier === 'suno') {
@@ -348,7 +347,7 @@ function saveChatSafely(messages) {
 
 function dataUrlToPayloadImage(dataUrl, fallbackMime = 'image/jpeg') {
   if (!dataUrl || typeof dataUrl !== 'string') return null
-  const match = dataUrl.match(/^data:image\/([a-z0-9.+-]+);base64,([\s\S]+)$/i)
+  const match = dataUrl.match(/^data:image\/([a-z0-9.+-]+);base64,[\s\S]+$/i)
   if (!match) return null
   const fmt = match[1].toLowerCase().includes('png')
     ? 'png'
@@ -357,7 +356,6 @@ function dataUrlToPayloadImage(dataUrl, fallbackMime = 'image/jpeg') {
     : 'jpeg'
   return {
     format: fmt || (fallbackMime.includes('png') ? 'png' : 'jpeg'),
-    base64: match[2],
     dataUrl,
   }
 }
@@ -406,7 +404,6 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   const [personaModules, setPersonaModules] = useState(() =>
     readLocalPersonaModules(DEFAULT_PERSONA_MODULES)
   )
-  const [personaSyncStatus, setPersonaSyncStatus] = useState('syncing') // 'syncing' | 'cloud' | 'local'
   const [personaTab, setPersonaTab] = useState('modules') // 'modules' | 'emotions'
   const [editingModuleId, setEditingModuleId] = useState('')
   const [editingContent, setEditingContent] = useState('')
@@ -418,6 +415,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   const [sunoKnowledgeMode, setSunoKnowledgeMode] = useState('auto') // 'auto' | 'always' | 'off'
   const [identityLock, setIdentityLock] = useState(false)
   const [useVaultContext, setUseVaultContext] = useState(true)
+  const [showTokenSummary, setShowTokenSummary] = useState(false)
 
   const [showSettings, setShowSettings] = useState(false)
   const [showPersonaDrawer, setShowPersonaDrawer] = useState(false)
@@ -477,17 +475,14 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     let cancelled = false
     const initialSid = initialSessionInfo.id
     const syncPersonaDb = async () => {
-      setPersonaSyncStatus('syncing')
       try {
         const cloudList = await loadCloudPersonaModules(DEFAULT_PERSONA_MODULES)
         if (!cancelled && Array.isArray(cloudList) && cloudList.length > 0) {
           setPersonaModules(cloudList)
           writeLocalPersonaModules(cloudList)
-          setPersonaSyncStatus('cloud')
         }
       } catch (err) {
         console.warn('Persona DB Firestore sync fallback to local:', err)
-        if (!cancelled) setPersonaSyncStatus('local')
       }
     }
 
@@ -579,15 +574,75 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     [personaModules]
   )
 
-  const heroEmotionId = useMemo(() => {
-    if (sending) return 'thinking'
-    for (let i = chatMessages.length - 1; i >= 0; i--) {
-      if (chatMessages[i]?.role === 'assistant' && chatMessages[i]?.emotion) {
-        return chatMessages[i].emotion
+  const tokenSummaryStats = useMemo(() => {
+    let currentInput = 0
+    let currentOutput = 0
+    let currentTotal = 0
+    let currentTurns = 0
+
+    for (const msg of chatMessages) {
+      if (msg?.role !== 'assistant' || !msg?.usage) continue
+      const inp =
+        msg.usage.effectiveInputTokens ??
+        (msg.usage.inputTokens || 0) + (msg.usage.cacheWriteInputTokens || 0)
+      const out = msg.usage.outputTokens || 0
+      const tot = msg.usage.totalTokens || inp + out
+      currentInput += inp
+      currentOutput += out
+      currentTotal += tot
+      currentTurns += 1
+    }
+
+    let otherSessionsTotal = 0
+    let activeSavedTotal = 0
+    const sessionBreakdown = []
+
+    for (const s of chatSessions) {
+      const sTokens = Number(s?.totalTokens) || 0
+      if (s.id === activeSessionId) {
+        activeSavedTotal = sTokens
+      } else {
+        otherSessionsTotal += sTokens
+        if (sTokens > 0) {
+          sessionBreakdown.push({
+            id: s.id,
+            title: s.title || 'ห้องแชท',
+            totalTokens: sTokens,
+            messageCount: s.messageCount || 0,
+            isActive: false,
+          })
+        }
       }
     }
-    return 'greeting'
-  }, [sending, chatMessages])
+
+    const effectiveCurrentTotal = Math.max(currentTotal, activeSavedTotal)
+    if (effectiveCurrentTotal > 0 || chatMessages.length > 0) {
+      const activeSess = chatSessions.find((s) => s.id === activeSessionId)
+      sessionBreakdown.unshift({
+        id: activeSessionId,
+        title: activeSess?.title || 'ห้องแชทปัจจุบัน',
+        totalTokens: effectiveCurrentTotal,
+        messageCount: chatMessages.length,
+        isActive: true,
+      })
+    }
+
+    const allChatsTotal = otherSessionsTotal + effectiveCurrentTotal
+    const totalSessionsCount =
+      chatSessions.some((s) => s.id === activeSessionId) || chatMessages.length === 0
+        ? chatSessions.length
+        : chatSessions.length + 1
+
+    return {
+      currentInput,
+      currentOutput,
+      currentTotal: effectiveCurrentTotal,
+      currentTurns,
+      allChatsTotal,
+      totalSessionsCount,
+      sessionBreakdown: sessionBreakdown.slice(0, 6),
+    }
+  }, [chatMessages, chatSessions, activeSessionId])
 
   const vaultSummary = useMemo(() => {
     if (!useVaultContext || !items.length) return ''
@@ -665,10 +720,8 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     if (!target) return
     try {
       await saveCloudPersonaModule(target)
-      setPersonaSyncStatus('cloud')
       flash?.(`${target.enabled ? 'เปิดใช้' : 'ปิด'}โมดูล "${target.title}" แล้ว`)
     } catch {
-      setPersonaSyncStatus('local')
       flash?.('อัปเดตในเครื่องแล้ว (รอซิงค์ Cloud)')
     }
   }
@@ -697,11 +750,9 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     writeLocalPersonaModules(updated)
     try {
       await saveCloudPersonaModule(nextMod)
-      setPersonaSyncStatus('cloud')
       flash?.(`บันทึก "${target.title}" ลงฐานข้อมูล Firebase Cloud แล้ว`)
       setEditingModuleId('')
     } catch (err) {
-      setPersonaSyncStatus('local')
       flash?.(`บันทึกลงเครื่องแล้ว (Cloud Error: ${err?.message || 'offline'})`)
     } finally {
       setSavingModuleId('')
@@ -722,10 +773,9 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     }
     try {
       await saveCloudPersonaModule(def)
-      setPersonaSyncStatus('cloud')
       flash?.(`รีเซ็ต "${def.title}" กลับเป็นต้นฉบับแล้ว`)
     } catch {
-      setPersonaSyncStatus('local')
+      // ignore offline reset
     } finally {
       setSavingModuleId('')
     }
@@ -832,7 +882,6 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           nextBatch.push({
             id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
             dataUrl: parsed.dataUrl,
-            base64: parsed.base64,
             format: parsed.format,
             vaultThumb: vaultThumb || parsed.dataUrl,
             name: file.name || 'image.jpg',
@@ -1265,8 +1314,6 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     })
   }
 
-  const heroEmotion = getEmotionMeta(heroEmotionId)
-
   return (
     <section
       className="kimi-studio-shell"
@@ -1293,11 +1340,8 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
       {/* 1. Studio Header Card */}
       <div className="kimi-hero-card">
         <div className="kimi-hero-left">
-          <div className="jongjang-hero-avatar-wrap" title={`อารมณ์ปัจจุบัน: ${heroEmotion.label}`}>
-            <EmotionAvatar emotionId={heroEmotionId} size={68} className="kimi-mascot-icon" />
-            <span className="jongjang-hero-emotion-badge">
-              {heroEmotion.emoji} {heroEmotion.label}
-            </span>
+          <div className="jongjang-hero-avatar-wrap" title="จ๋องแจ๋ง AI Studio">
+            <EmotionAvatar emotionId={sending ? 'thinking' : 'greeting'} size={66} className="kimi-mascot-icon" />
           </div>
           <div className="kimi-hero-info">
             <div className="kimi-badge-row">
@@ -1319,7 +1363,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             </div>
             <h2>จ๋องแจ๋ง AI Studio</h2>
             <p>
-              DeepSeek-V4.1-Flash • MIX-IMAGE Art &amp; Audio • วิเคราะห์ภาพ แตกพรอมต์ และแต่งเพลง Suno v6
+              {modelId === 'deepseek-v4-pro' ? 'DeepSeek-V4-Pro' : 'DeepSeek-V4.1-Flash'} • MIX-IMAGE Art &amp; Audio • วิเคราะห์ภาพ แตกพรอมต์ และแต่งเพลง Suno v6
             </p>
           </div>
         </div>
@@ -1770,7 +1814,84 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           />
           <span>📚 คลัง ({Math.min(12, items.length)})</span>
         </label>
+
+        <button
+          type="button"
+          className={`kimi-toggle-pill ${showTokenSummary ? 'active' : ''}`}
+          onClick={() => setShowTokenSummary((prev) => !prev)}
+          title="ดูสรุปการใช้โทเคนทั้งหมดในแชท"
+        >
+          <span>📊 สรุปโทเคน ({tokenSummaryStats.allChatsTotal.toLocaleString()})</span>
+        </button>
       </div>
+
+      {/* 4b. Token Usage Summary Panel (All Chats & Current Chat) */}
+      {showTokenSummary && (
+        <div className="kimi-config-card jongjang-token-summary-card">
+          <div className="kimi-config-head">
+            <div>
+              <strong>📊 สรุปการใช้โทเคนทั้งหมดในแชท</strong>
+              <span>
+                รวมยอดโทเคนจากห้องแชทปัจจุบันและประวัติทุกห้องที่บันทึกไว้ ({tokenSummaryStats.totalSessionsCount} ห้องแชท)
+              </span>
+            </div>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => setShowTokenSummary(false)}
+            >
+              พับเก็บ
+            </button>
+          </div>
+
+          <div className="jongjang-token-stats-grid">
+            <div className="jongjang-token-stat-tile is-primary">
+              <span>โทเคนรวมทุกห้องแชท</span>
+              <strong>{tokenSummaryStats.allChatsTotal.toLocaleString()}</strong>
+              <small>ทั้งหมด {tokenSummaryStats.totalSessionsCount} ห้องแชท</small>
+            </div>
+            <div className="jongjang-token-stat-tile">
+              <span>ห้องแชทปัจจุบัน</span>
+              <strong>{tokenSummaryStats.currentTotal.toLocaleString()}</strong>
+              <small>{tokenSummaryStats.currentTurns} รอบที่จ๋องแจ๋งตอบ</small>
+            </div>
+            <div className="jongjang-token-stat-tile">
+              <span>ฝั่งส่งเข้า (Input)</span>
+              <strong>{tokenSummaryStats.currentInput.toLocaleString()}</strong>
+              <small>พรอมต์ + ภาพ + บริบทห้องนี้</small>
+            </div>
+            <div className="jongjang-token-stat-tile">
+              <span>ฝั่งตอบกลับ (Output)</span>
+              <strong>{tokenSummaryStats.currentOutput.toLocaleString()}</strong>
+              <small>คำตอบ + วิธีคิดห้องนี้</small>
+            </div>
+          </div>
+
+          {tokenSummaryStats.sessionBreakdown.length > 0 && (
+            <div className="jongjang-token-session-list">
+              {tokenSummaryStats.sessionBreakdown.map((sess) => {
+                const ratio =
+                  tokenSummaryStats.allChatsTotal > 0
+                    ? Math.max(4, Math.round((sess.totalTokens / tokenSummaryStats.allChatsTotal) * 100))
+                    : 0
+                return (
+                  <div key={sess.id} className={`jongjang-token-session-row ${sess.isActive ? 'is-active' : ''}`}>
+                    <div className="jongjang-token-session-meta">
+                      <strong>{sess.title}</strong>
+                      <span>
+                        {sess.totalTokens.toLocaleString()} tokens • {sess.messageCount} ข้อความ
+                      </span>
+                    </div>
+                    <div className="jongjang-token-bar-track">
+                      <div className="jongjang-token-bar-fill" style={{ width: `${ratio}%` }} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 5. Chat Conversation Area */}
       <div className="kimi-chat-board">
@@ -1816,16 +1937,22 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         ) : (
           <div className="kimi-messages-list">
             {chatMessages.map((msg, idx) => {
-              const emo = msg.role === 'assistant' ? getEmotionMeta(msg.emotion || 'idle') : null
               const isSoundPrompt = msg.extractedPrompt?.category === 'sound'
               return (
                 <article
                   key={msg.id}
                   className={`kimi-msg-row ${msg.role === 'user' ? 'is-user' : 'is-assistant'} ${msg.isError ? 'is-error' : ''}`}
                 >
-                  <div className="kimi-msg-avatar" title={emo ? `ท่าทาง: ${emo.label}` : 'ลูกพี่'}>
+                  <div className="kimi-msg-avatar" title={msg.role === 'user' ? 'ลูกพี่ (MIX-IMAGE)' : 'จ๋องแจ๋ง'}>
                     {msg.role === 'user' ? (
-                      <ThreeDIcon name="80_mascot-idle" size={32} />
+                      <img
+                        src="./brand/user-profile-mix.jpg"
+                        alt="ลูกพี่ (MIX-IMAGE)"
+                        className="user-chat-avatar"
+                        width={34}
+                        height={34}
+                        loading="lazy"
+                      />
                     ) : (
                       <EmotionAvatar emotionId={msg.emotion || 'idle'} size={34} />
                     )}
@@ -1834,20 +1961,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                     <div className="kimi-msg-meta">
                       <div className="jongjang-msg-sender-row">
                         <strong>{msg.role === 'user' ? 'ลูกพี่ (MIX-IMAGE)' : 'จ๋องแจ๋ง'}</strong>
-                        {emo && (
-                          <span className="jongjang-msg-emo-pill">
-                            {emo.emoji} {emo.label}
-                          </span>
-                        )}
                       </div>
-                      {(msg.latencyMs != null || msg.usage) && (
-                        <span className="jongjang-msg-metrics">
-                          {msg.latencyMs != null ? `${(msg.latencyMs / 1000).toFixed(1)}s • ` : ''}
-                          {msg.usage?.totalTokens || 0} tokens
-                          {msg.usage ? ` (เข้า ${msg.usage.effectiveInputTokens ?? ((msg.usage.inputTokens || 0) + (msg.usage.cacheWriteInputTokens || 0))} / ออก ${msg.usage.outputTokens || 0})` : ''}
-                          {msg.promptTier === 'quick' ? ' • ⚡ ตอบไว' : msg.promptTier === 'suno' ? ' • 🎵 Suno' : ''}
-                        </span>
-                      )}
                     </div>
 
                     {Array.isArray(msg.images) && msg.images.length > 0 && (
@@ -2095,5 +2209,3 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     </section>
   )
 })
-
-export { KimiVisionStudio as JongJangStudio }

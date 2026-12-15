@@ -9,7 +9,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore'
-import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage'
+import { deleteObject, ref } from 'firebase/storage'
 import { db, storage } from './firebase'
 
 const COLLECTION = 'prompts'
@@ -74,7 +74,7 @@ export const normalizePrompt = (id, data = {}) => ({
   updatedAt: asDateValue(data.updated_at || data.updatedAt || data.created_at),
 })
 
-export const sortPrompts = (items = []) =>
+const sortPrompts = (items = []) =>
   [...items].sort((a, b) => {
     const aHasOrder = typeof a.sortOrder === 'number' && !Number.isNaN(a.sortOrder)
     const bHasOrder = typeof b.sortOrder === 'number' && !Number.isNaN(b.sortOrder)
@@ -219,76 +219,10 @@ export const loadCloudPrompts = async () => {
   return await withTimeout(fetchOp, 8000, 'Load cloud prompts timeout')
 }
 
-export const compressImageFile = (file, maxSide = 960, quality = 0.8) => new Promise((resolve, reject) => {
-  if (!isSupportedImageFile(file)) {
-    resolve(file)
-    return
-  }
-  const objectUrl = URL.createObjectURL(file)
-  const image = new Image()
-  image.onerror = () => {
-    URL.revokeObjectURL(objectUrl)
-    reject(new Error('ไฟล์นี้ไม่ใช่ภาพที่รองรับ'))
-  }
-  image.onload = () => {
-    const maxDim = Math.max(image.naturalWidth, image.naturalHeight)
-    const scale = maxDim > maxSide ? maxSide / maxDim : 1
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-    const ctx = canvas.getContext('2d')
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-    URL.revokeObjectURL(objectUrl)
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          resolve(file)
-          return
-        }
-        const compressed = new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), {
-          type: 'image/jpeg',
-          lastModified: Date.now(),
-        })
-        resolve(compressed)
-      },
-      'image/jpeg',
-      quality
-    )
-  }
-  image.src = objectUrl
-})
-
-const safeFileName = (name = 'image') => name.replace(/[^a-z0-9._-]+/gi, '-').slice(0, 80)
-
-// จดจำสถานะว่า Firebase Storage เปิดใช้งานอยู่หรือไม่ เพื่อไม่ให้เสียเวลารอ Timeout ซ้ำทุกครั้งที่กดบันทึก
-let storageBucketReady = false
-
 const uploadPromptImage = async (file, precompressedPreview = '') => {
   // ใช้ภาพที่บีบอัดไว้แล้วทันที หรือบีบอัดใหม่ความเร็วสูง (~25-45KB)
   const localPreview = precompressedPreview || (await fileToLocalPreview(file, 760).catch(() => ''))
-
-  if (!storageBucketReady) {
-    return { url: localPreview, path: '' }
-  }
-
-  try {
-    const optimized = await compressImageFile(file, 960, 0.8).catch(() => file)
-    const path = `prompt-images/${Date.now()}-${crypto.randomUUID()}-${safeFileName(file.name)}`
-    const storageRef = ref(storage, path)
-
-    const uploadPromise = uploadBytes(storageRef, optimized, { contentType: 'image/jpeg' })
-    const timeoutPromise = new Promise((_, reject) =>
-      setTimeout(() => reject(new Error('Firebase Storage timeout')), 2000)
-    )
-
-    await Promise.race([uploadPromise, timeoutPromise])
-    const url = await getDownloadURL(storageRef)
-    return { url, path }
-  } catch (err) {
-    storageBucketReady = false
-    console.warn('ใช้ภาพ Preview แบบบีบอัดความเร็วสูง:', err?.message)
-    return { url: localPreview, path: '' }
-  }
+  return { url: localPreview, path: '' }
 }
 
 export const saveCloudPrompt = async ({ id, data, imageFile, precompressedPreview = '' }) => {
@@ -701,7 +635,7 @@ const CHATS_COLLECTION = 'jongjang_chats'
 const LOCAL_CHAT_SESSIONS_KEY = 'mix-image-prompt-vault.chat-sessions.v1'
 const LOCAL_CHAT_MSGS_PREFIX = 'mix-image-prompt-vault.chat-msgs.'
 
-export const shrinkDataUrlForArchive = (dataUrl, maxSide = 360) =>
+const shrinkDataUrlForArchive = (dataUrl, maxSide = 360) =>
   new Promise((resolve) => {
     if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
       resolve(dataUrl || '')

@@ -1,7 +1,11 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { KimiVisionStudio } from './components/KimiVisionStudio'
 import { ICON_BY_ID, ICON_MANIFEST } from './lib/iconManifest'
+
+const KimiVisionStudio = lazy(() =>
+  import('./components/KimiVisionStudio').then((m) => ({ default: m.KimiVisionStudio }))
+)
+const EMPTY_ARRAY = []
 import {
   deleteCloudAccount,
   deleteCloudFolder,
@@ -175,23 +179,52 @@ const dateShortFmt = new Intl.DateTimeFormat('th-TH', {
   year: 'numeric',
 })
 
-// Hook สำหรับวันที่และเวลาเรียลไทม์ (ใช้เฉพาะใน Leaf Component เพื่อไม่ให้ทั้งแอป Re-render)
-function useRealtimeClock() {
-  const [now, setNow] = useState(() => new Date())
+// Shared single-interval clock store (pause when tab is hidden, formats once/sec for all clocks)
+const buildClockSnapshot = (now = new Date()) => ({
+  timeString: timeFullFmt.format(now),
+  timeShort: timeShortFmt.format(now),
+  dateString: dateFullFmt.format(now),
+  dateShort: dateShortFmt.format(now),
+})
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setNow(new Date())
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [])
+let sharedClockSnapshot = buildClockSnapshot()
+const clockListeners = new Set()
+let sharedClockTimer = null
 
-  return {
-    timeString: timeFullFmt.format(now),
-    timeShort: timeShortFmt.format(now),
-    dateString: dateFullFmt.format(now),
-    dateShort: dateShortFmt.format(now),
+function tickSharedClock() {
+  if (typeof document !== 'undefined' && document.hidden) return
+  sharedClockSnapshot = buildClockSnapshot(new Date())
+  clockListeners.forEach((cb) => cb())
+}
+
+function handleClockVisibility() {
+  if (typeof document !== 'undefined' && !document.hidden) {
+    tickSharedClock()
   }
+}
+
+function subscribeSharedClock(cb) {
+  clockListeners.add(cb)
+  if (!sharedClockTimer) {
+    sharedClockTimer = setInterval(tickSharedClock, 1000)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleClockVisibility)
+    }
+  }
+  return () => {
+    clockListeners.delete(cb)
+    if (clockListeners.size === 0 && sharedClockTimer) {
+      clearInterval(sharedClockTimer)
+      sharedClockTimer = null
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleClockVisibility)
+      }
+    }
+  }
+}
+
+function useRealtimeClock() {
+  return useSyncExternalStore(subscribeSharedClock, () => sharedClockSnapshot, () => sharedClockSnapshot)
 }
 
 const TopbarClockPill = memo(function TopbarClockPill() {
@@ -288,12 +321,6 @@ function Icon({ name, className = '', filled = false }) {
         <svg className={baseClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="11" cy="11" r="8" />
           <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
-      )
-    case 'filter':
-      return (
-        <svg className={baseClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
         </svg>
       )
     case 'cloud':
@@ -398,16 +425,6 @@ function Icon({ name, className = '', filled = false }) {
           <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
         </svg>
       )
-    case 'fingerprint':
-      return (
-        <svg className={baseClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4" />
-          <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 12 0c0 1 0 3 .5 5" />
-          <path d="M12 10a2 2 0 0 1 2 2c0 2-1 4-2 6" />
-          <path d="M9 13a4.5 4.5 0 0 0 6 0" />
-          <path d="M10 20c1 .5 3 .5 4 0" />
-        </svg>
-      )
     case 'folder':
       return (
         <svg className={baseClass} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -471,7 +488,6 @@ function Icon({ name, className = '', filled = false }) {
         </svg>
       )
     case 'mail':
-    case 'email':
       return (
         <svg className={baseClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect width="20" height="16" x="2" y="4" rx="2" />
@@ -503,14 +519,6 @@ function Icon({ name, className = '', filled = false }) {
         <svg className={baseClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
           <path d="M7 11V7a5 5 0 0 1 9.9-1" />
-        </svg>
-      )
-    case 'key':
-      return (
-        <svg className={baseClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="7.5" cy="15.5" r="4.5" />
-          <path d="m21 3-9.5 9.5" />
-          <path d="m15.5 7.5 3 3" />
         </svg>
       )
     case 'pin':
@@ -623,12 +631,6 @@ function Icon({ name, className = '', filled = false }) {
           <line x1="12" y1="8" x2="12.01" y2="8" />
         </svg>
       )
-    case 'chevron-right':
-      return (
-        <svg className={baseClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="9 18 15 12 9 6" />
-        </svg>
-      )
     case 'wallet':
       return (
         <svg className={baseClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -707,13 +709,6 @@ function Icon({ name, className = '', filled = false }) {
         <svg className={baseClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
           <line x1="1" y1="1" x2="23" y2="23" />
-        </svg>
-      )
-    case 'book':
-      return (
-        <svg className={baseClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
         </svg>
       )
     case 'qr':
@@ -810,14 +805,6 @@ function Icon({ name, className = '', filled = false }) {
           <path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5" />
         </svg>
       )
-    case 'more':
-      return (
-        <svg className={baseClass} viewBox="0 0 24 24" fill="currentColor">
-          <circle cx="5" cy="12" r="2" />
-          <circle cx="12" cy="12" r="2" />
-          <circle cx="19" cy="12" r="2" />
-        </svg>
-      )
     case 'menu':
       return (
         <svg className={baseClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -867,7 +854,7 @@ export const ThreeDIcon = memo(function ThreeDIcon({
       width={finalSize}
       height={finalSize}
       loading={shouldLoadEager ? 'eager' : 'lazy'}
-      decoding={shouldLoadEager ? 'sync' : 'async'}
+      decoding="async"
       draggable={false}
       onError={() => setImgError(true)}
       className={`three-d-icon icon-3d-${entry.id} ${className}`.trim()}
@@ -1532,7 +1519,6 @@ const PromptCard = memo(function PromptCard({
   onMoveToFolder,
   onCreateAndMoveFolder,
   onMoveToCategory,
-  onFolderClick,
   onCopy,
   onEdit,
   onDelete,
@@ -6369,7 +6355,6 @@ function App() {
       .map(([tag]) => tag)
   }, [items])
 
-  const handleFolderClick = useCallback((fName) => setFolderFilter(fName), [])
   const handleEditItem = useCallback((current) => { openPromptEditor(current) }, [openPromptEditor])
   const handleTagClick = useCallback((tag) => setQuery(tag), [])
   const handleOpenItem = useCallback((item) => setDetailItem(item), [])
@@ -6752,7 +6737,13 @@ function App() {
                   onClick={() => handleSelectMenu('profile')}
                   title="โปรไฟล์และการตั้งค่า"
                 >
-                  <ThreeDIcon name="80_mascot-idle" size={28} eager />
+                  <img
+                    src="./brand/user-profile-mix.jpg"
+                    alt="MIX NATTANON"
+                    className="user-profile-avatar-sm"
+                    width={28}
+                    height={28}
+                  />
                   <span>MIX</span>
                   <span className="profile-caret">▾</span>
                 </button>
@@ -7347,7 +7338,7 @@ function App() {
                         totalShown={shownItems.length}
                         folders={
                           categoryFilter !== 'all'
-                            ? (foldersByCategory[categoryFilter] || [])
+                            ? (foldersByCategory[categoryFilter] || EMPTY_ARRAY)
                             : (foldersByCategory[item.category]?.length ? foldersByCategory[item.category] : allFolders)
                         }
                         key={item.id}
@@ -7362,7 +7353,6 @@ function App() {
                         onMoveToFolder={moveItemToFolder}
                         onCreateAndMoveFolder={createAndMoveToFolder}
                         onMoveToCategory={moveItemToCategory}
-                        onFolderClick={handleFolderClick}
                         onCopy={copyPrompt}
                         onEdit={handleEditItem}
                         onDelete={deleteItem}
@@ -7582,21 +7572,29 @@ function App() {
         )}
 
         {page === 'kimi' && (
-          <KimiVisionStudio
-            items={items}
-            categories={categories}
-            flash={flash}
-            ThreeDIcon={ThreeDIcon}
-            Icon={Icon}
-            onCopyText={copyPromptText}
-            onQuickSavePrompt={saveItem}
-            onImportToEditor={(prefill) => {
-              setEditorItem({
-                ...emptyForm,
-                ...prefill,
-              })
-            }}
-          />
+          <Suspense
+            fallback={
+              <div className="kimi-hero-card" style={{ justifyContent: 'center', padding: '2.5rem' }}>
+                <strong>กำลังเปิด จ๋องแจ๋ง AI Studio...</strong>
+              </div>
+            }
+          >
+            <KimiVisionStudio
+              items={items}
+              categories={categories}
+              flash={flash}
+              ThreeDIcon={ThreeDIcon}
+              Icon={Icon}
+              onCopyText={copyPromptText}
+              onQuickSavePrompt={saveItem}
+              onImportToEditor={(prefill) => {
+                setEditorItem({
+                  ...emptyForm,
+                  ...prefill,
+                })
+              }}
+            />
+          </Suspense>
         )}
 
         {page === 'ai-tools' && (
@@ -7748,7 +7746,15 @@ function App() {
         {page === 'profile' && (
           <>
             <section className="profile-panel">
-              <ThreeDIcon name="81_mascot-greeting" size={140} eager alt="จ๋องแจ๋ง ผู้ช่วย MIX-IMAGE" />
+              <div className="user-profile-avatar-frame">
+                <img
+                  src="./brand/user-profile-mix.jpg"
+                  alt="MIX NATTANON"
+                  className="user-profile-avatar-lg"
+                  width={140}
+                  height={140}
+                />
+              </div>
               <div>
                 <p className="eyebrow">OWNER PROFILE</p>
                 <h2>MIX NATTANON</h2>
