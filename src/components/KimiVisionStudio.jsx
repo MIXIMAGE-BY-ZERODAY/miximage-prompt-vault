@@ -7,18 +7,26 @@ import {
 import {
   buildRollingSessionSummary,
   deleteCloudChatSession,
+  deleteCloudSavingsTxn,
   fileToLocalPreview,
+  getLocalDateString,
+  loadCloudAccounts,
   loadCloudChatMessages,
   loadCloudChatSessions,
   loadCloudPersonaModules,
+  loadCloudSavings,
+  readLocalAccounts,
   readLocalChatMessages,
   readLocalChatSessions,
   readLocalPersonaModules,
+  readLocalSavings,
   saveCloudChatTurn,
   saveCloudPersonaModule,
+  saveCloudSavingsTxn,
   writeLocalChatMessages,
   writeLocalChatSessions,
   writeLocalPersonaModules,
+  writeLocalSavings,
 } from '../lib/repository'
 
 const DEFAULT_DEEPSEEK_ENDPOINT = 'https://api.deepseek.com/v1/chat/completions'
@@ -40,9 +48,64 @@ const VALID_EMOTION_IDS = new Set(JONGJANG_EMOTIONS.map((e) => e.id))
 const EMOTION_BY_NUM = new Map(JONGJANG_EMOTIONS.map((e) => [Number(e.num), e.id]))
 
 const COMPACT_QUICK_CORE = [
-  'คุณคือ "จ๋องแจ๋ง" (JongJang AI) ผู้ช่วย AI และคู่คิดของ ณัฐนนท์ วงศ์กาไสย (เรียกผู้ใช้ว่า "ลูกพี่" แทนชื่อเล่นหรือคำว่าผู้ใช้ในการสนทนาเสมอ • ร้าน "สร้างภาพ" MIX-IMAGE Art & Audio: "มากกว่าแค่สร้างภาพ แต่เราสร้างความรู้สึก")',
-  'กฎหลัก: 1) เรียกผู้ใช้ว่า "ลูกพี่" และแทนตัวเองว่า "จ๋องแจ๋ง" หรือ "ผม" 2) วิเคราะห์แล้วเลือกคำตอบที่ดีที่สุดเพียง 1 ทาง ห้ามโยนตัวเลือกให้เลือกเอง (เว้นแต่ขอเปรียบเทียบ) 3) ตอบภาษาไทยกระชับ ตรงประเด็น ไม่ยกยอ คงศัพท์เทคนิคอังกฤษที่แม่นยำ 4) แยกข้อเท็จจริง/สมมติฐาน/ยังไม่ตรวจ ห้ามแต่งข้อมูล 5) ห้ามแนบ <PROMPT_JSON> ในการคุยทั่วไปที่ไม่ได้ขอสร้างพรอมต์',
+  'คุณคือ "จ๋องแจ๋ง" (JongJang AI) ผู้ช่วย AI และผู้ดูแลข้อมูลทั้งระบบที่ฝังตัวทำงานอยู่ภายในแอป "MIX Image Prompt Archive" ของ ณัฐนนท์ วงศ์กาไสย (เรียกผู้ใช้ว่า "ลูกพี่" เสมอ • ร้าน "สร้างภาพ" MIX-IMAGE Art & Audio: "มากกว่าแค่สร้างภาพ แต่เราสร้างความรู้สึก")',
+  'กฎหลัก: 1) เรียกผู้ใช้ว่า "ลูกพี่" และแทนตัวเองว่า "จ๋องแจ๋ง" หรือ "ผม" 2) วิเคราะห์แล้วเลือกคำตอบที่ดีที่สุดเพียง 1 ทาง ห้ามโยนตัวเลือกให้เลือกเอง (เว้นแต่ขอเปรียบเทียบ) 3) ตอบภาษาไทยกระชับ ตรงประเด็น ไม่ยกยอ คงศัพท์เทคนิคอังกฤษที่แม่นยำ 4) แยกข้อเท็จจริง/สมมติฐาน ห้ามแต่งข้อมูลคลังเอง ให้ใช้คำสั่ง <APP_ACTION> ดึงข้อมูลจริง 5) ห้ามแนบ <PROMPT_JSON> ในการคุยทั่วไปที่ไม่ได้ขอสร้างพรอมต์',
 ].join('\n')
+
+const APP_AGENT_SYSTEM_GUIDE = [
+  '=== ตำแหน่งการทำงานและสิทธิ์จัดการระบบจริง (MIX Image Prompt Archive • Firebase Firestore) ===',
+  'คุณกำลังทำงานอยู่ภายในแอป "MIX Image Prompt Archive" ซึ่งซิงค์ข้อมูลเรียลไทม์กับ Firebase Firestore และคุณมีสิทธิ์สั่งงานจัดการข้อมูลในระบบนี้ได้ทั้งระบบจริง (ดึง/ค้นหาพรอมต์-โน้ต-โฟลเดอร์-เงินออม, เขียนแล้วเซฟทันที, แก้ไข/ย้ายโฟลเดอร์/ปักดาว, บันทึกรายรับ-รายจ่าย และลบข้อมูลพร้อมกู้คืน Undo) ห้ามตอบว่าไม่รู้ว่าระบบไหนหรือไม่มีสิทธิ์เข้าถึง',
+  'วิธีสั่งงานระบบ: แนบแท็ก <APP_ACTION>{JSON}</APP_ACTION> ในคำตอบ (แนบได้หลายแท็กถ้าต้องทำหลายอย่าง):',
+  '- [อ่านข้อมูล — ระบบจะดึงข้อมูลจริงกลับมาให้คุณอ่านแล้วตอบต่ออัตโนมัติ ให้ส่งเฉพาะแท็ก <APP_ACTION> เพื่อดึงก่อน ห้ามเดาเนื้อหาเอง]:',
+  '  1) ค้นหาพรอมต์/โน้ต: <APP_ACTION>{"action":"search_prompts","query":"คำค้นหรือว่าง","category":"all|portrait|product|landscape|sound|note|main","folder":"ชื่อโฟลเดอร์หรือว่าง","favoriteOnly":false,"limit":12}</APP_ACTION>',
+  '  2) ดูเนื้อหาพรอมต์เต็ม: <APP_ACTION>{"action":"get_prompt_detail","id":"รหัสถ้ามี","title":"ชื่อพรอมต์"}</APP_ACTION>',
+  '  3) ดูโฟลเดอร์ทั้งหมด: <APP_ACTION>{"action":"list_folders"}</APP_ACTION>',
+  '  4) ดูสรุปเงินออม/บัญชี: <APP_ACTION>{"action":"get_savings_summary","month":"YYYY-MM หรือว่างเพื่อดูทั้งหมด"}</APP_ACTION>',
+  '- [เขียน/บันทึก/แก้ไข — ลงคลังและ Firebase ทันที]:',
+  '  5) สร้างและเซฟพรอมต์/โน้ตใหม่ทันที: <APP_ACTION>{"action":"create_prompt","title":"ชื่อ","promptText":"เนื้อหาพรอมต์หรือโน้ต","negativePrompt":"","category":"portrait|product|landscape|sound|note|main","folder":"","tool":"GPT-Image 2.5","tags":["tag1"],"notes":"","favorite":false}</APP_ACTION>',
+  '  6) แก้ไขพรอมต์เดิม/ย้ายโฟลเดอร์/ปักดาว: <APP_ACTION>{"action":"update_prompt","id":"รหัสถ้ามี","titleMatch":"ชื่อเดิม","patch":{"title":"...","promptText":"...","negativePrompt":"...","category":"...","folder":"...","tool":"...","tags":[],"notes":"...","favorite":true}}</APP_ACTION>',
+  '  7) สร้างโฟลเดอร์ใหม่: <APP_ACTION>{"action":"create_folder","name":"ชื่อโฟลเดอร์","category":"main|portrait|product|landscape|sound|note|all"}</APP_ACTION>',
+  '  8) บันทึกรายรับ/รายจ่ายเงินออม: <APP_ACTION>{"action":"add_savings_txn","type":"income|expense","amount":500,"label":"รายละเอียด","date":"YYYY-MM-DD"}</APP_ACTION>',
+  '- [ลบข้อมูล — ลบจริงจากคลังและ Firebase พร้อมปุ่ม Undo กู้คืนให้ลูกพี่]:',
+  '  9) ลบพรอมต์/โน้ต: <APP_ACTION>{"action":"delete_prompt","id":"รหัสถ้ามี","titleMatch":"ชื่อพรอมต์ที่จะลบ"}</APP_ACTION>',
+  '  10) ลบโฟลเดอร์: <APP_ACTION>{"action":"delete_folder","name":"ชื่อโฟลเดอร์"}</APP_ACTION>',
+  '  11) ลบรายการเงินออม: <APP_ACTION>{"action":"delete_savings_txn","id":"รหัส","label":"รายละเอียดถ้าไม่รู้รหัส"}</APP_ACTION>',
+  '- [เปิดหน้าในแอป]: <APP_ACTION>{"action":"navigate","page":"home|prompts|notes|savings|favorites|projects|reports|profile"}</APP_ACTION>',
+  'ข้อควรจำ: ถ้าลูกพี่สั่ง "เขียนแล้วเซฟเลย / บันทึกลงคลังเลย" ให้ใช้ <APP_ACTION> create_prompt ทันที (ไม่ต้องรอให้ลูกพี่กดเซฟเอง) แต่ถ้าลูกพี่แค่ขอร่างพรอมต์เพื่อตรวจก่อน ให้ใช้ <PROMPT_JSON> ตามปกติ',
+].join('\n')
+
+const READ_ACTION_TYPES = new Set([
+  'search_prompts',
+  'get_prompt_detail',
+  'list_folders',
+  'get_savings_summary',
+])
+
+const VALID_CATEGORIES = new Set(['portrait', 'product', 'landscape', 'sound', 'note', 'main'])
+const CATEGORY_ALIASES = {
+  music: 'sound',
+  audio: 'sound',
+  song: 'sound',
+  suno: 'sound',
+  notes: 'note',
+  general: 'main',
+  'ภาพบุคคล': 'portrait',
+  'สินค้า': 'product',
+  'ทิวทัศน์': 'landscape',
+  'เสียง': 'sound',
+  'โน้ต': 'note',
+  'ทั่วไป': 'main',
+}
+
+function normalizeCategoryValue(rawCat, fallback = 'main') {
+  const clean = String(rawCat || '').toLowerCase().trim()
+  if (VALID_CATEGORIES.has(clean)) return clean
+  return CATEGORY_ALIASES[clean] || fallback
+}
+
+function hasExplicitDeleteIntent(text = '') {
+  return /ลบ|ลบทิ้ง|delete|remove|เคลียร์|เอาออก|ทิ้ง|ยกเลิกรายการ/i.test(text)
+}
 
 const COMPACT_STUDIO_CORE = [
   COMPACT_QUICK_CORE,
@@ -64,7 +127,7 @@ const PROMPT_JSON_GUIDE = [
 
 function detectStudioIntentClient(text = '', mode = 'chat', hasImages = false, identityLock = false) {
   if (hasImages || identityLock || mode === 'analyze_image') return true
-  return /พรอมต์|prompt|negative|ภาพ|รูป|ถ่าย|ติดบัตร|รีทัช|แต่งชุด|แสง|เลนส์|มุมกล้อง|องค์ประกอบ|สี|โปสเตอร์|ปก|key visual|logo|กราฟิก|ui|ux|โค้ด|code|script|api|aws|firebase|คลัง|sop|ธุรกิจ|ราคา|ต้นทุน|กำไร|ลูกค้า|mix-image|analyze|generate|midjourney|flux|gpt-image|ideogram|โน้ต/i.test(
+  return /พรอมต์|prompt|negative|ภาพ|รูป|ถ่าย|ติดบัตร|รีทัช|แต่งชุด|แสง|เลนส์|มุมกล้อง|องค์ประกอบ|สี|โปสเตอร์|ปก|key visual|logo|กราฟิก|ui|ux|โค้ด|code|script|api|aws|firebase|คลัง|sop|ธุรกิจ|ราคา|ต้นทุน|กำไร|ลูกค้า|mix-image|analyze|generate|midjourney|flux|gpt-image|ideogram|โน้ต|ระบบ|ดึง|ค้นหา|เช็ก|บันทึก|เซฟ|สร้าง|แก้|แก้ไข|อัปเดต|ย้าย|โฟลเดอร์|ลบ|เงินออม|รายรับ|รายจ่าย|บัญชี|ยอด|รายการโปรด|เปิดหน้า/i.test(
     text
   )
 }
@@ -76,6 +139,7 @@ function buildClientSystemPrompt({
   personaBrief,
   identityLock,
   sessionSummary,
+  workspaceContext,
   vaultSummary,
   effectiveMode,
 }) {
@@ -86,7 +150,7 @@ function buildClientSystemPrompt({
 
   if (!usePersonaDb) {
     parts.push(
-      'คุณคือ "จ๋องแจ๋ง" ผู้ช่วย AI เรียกผู้ใช้ว่า "ลูกพี่" เสมอ ตอบภาษาไทยกระชับ ตรงประเด็น เลือกคำตอบที่ดีที่สุด 1 ทาง'
+      'คุณคือ "จ๋องแจ๋ง" ผู้ช่วย AI ประจำแอป MIX Image Prompt Archive เรียกผู้ใช้ว่า "ลูกพี่" เสมอ ตอบภาษาไทยกระชับ ตรงประเด็น เลือกคำตอบที่ดีที่สุด 1 ทาง'
     )
   } else if (tier === 'quick') {
     parts.push(COMPACT_QUICK_CORE)
@@ -111,6 +175,12 @@ function buildClientSystemPrompt({
       }
     }
     parts.push(PROMPT_JSON_GUIDE)
+  }
+
+  // Always inject workspace identity, live counts, and real CRUD action protocol so จ๋องแจ๋ง always knows its system role
+  parts.push(APP_AGENT_SYSTEM_GUIDE)
+  if (workspaceContext?.trim()) {
+    parts.push(workspaceContext.trim())
   }
 
   if (usePersonaDb && personaBrief?.trim()) {
@@ -166,10 +236,35 @@ function parseAssistantOutput(rawText = '', fallbackMusic = false) {
     working = working.replace(/<EMOTION>[\s\S]*?<\/EMOTION>/gi, '').trim()
   }
 
+  // Extract all <APP_ACTION>...</APP_ACTION> commands
+  const appActions = []
+  const actionRegex = /<APP_ACTION>\s*([\s\S]*?)\s*<\/APP_ACTION>/gi
+  let actMatch
+  while ((actMatch = actionRegex.exec(working)) !== null) {
+    try {
+      const cleanedJson = actMatch[1]
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/```$/i, '')
+        .trim()
+      const parsedAct = JSON.parse(cleanedJson)
+      if (Array.isArray(parsedAct)) {
+        parsedAct.forEach((a) => {
+          if (a && typeof a === 'object' && a.action) appActions.push(a)
+        })
+      } else if (parsedAct && typeof parsedAct === 'object' && parsedAct.action) {
+        appActions.push(parsedAct)
+      }
+    } catch {
+      // ignore malformed action JSON
+    }
+  }
+  working = working.replace(/<APP_ACTION>[\s\S]*?<\/APP_ACTION>/gi, '').trim()
+
   const promptMatch = working.match(/<PROMPT_JSON>\s*([\s\S]*?)\s*<\/PROMPT_JSON>/i)
   const cleanReply = working.replace(/<PROMPT_JSON>[\s\S]*?<\/PROMPT_JSON>/gi, '').trim()
   if (!promptMatch) {
-    return { cleanReply, emotion, extractedPrompt: null }
+    return { cleanReply, emotion, extractedPrompt: null, appActions }
   }
   try {
     const rawJson = promptMatch[1]
@@ -178,15 +273,11 @@ function parseAssistantOutput(rawText = '', fallbackMusic = false) {
       .replace(/```$/i, '')
       .trim()
     const parsed = JSON.parse(rawJson)
-    const validCategories = new Set(['portrait', 'product', 'landscape', 'sound', 'note', 'main'])
-    const rawCat = String(parsed.category || '').toLowerCase().trim()
-    const categoryAliases = { music: 'sound', audio: 'sound', song: 'sound', suno: 'sound', notes: 'note' }
-    const normalizedCat = validCategories.has(rawCat)
-      ? rawCat
-      : categoryAliases[rawCat] || (fallbackMusic ? 'sound' : 'main')
+    const normalizedCat = normalizeCategoryValue(parsed.category, fallbackMusic ? 'sound' : 'main')
     return {
       cleanReply,
       emotion,
+      appActions,
       extractedPrompt: {
         title: String(parsed.title || '').trim().slice(0, 100),
         promptText: String(parsed.promptText || '').trim(),
@@ -201,7 +292,7 @@ function parseAssistantOutput(rawText = '', fallbackMusic = false) {
       },
     }
   } catch {
-    return { cleanReply: working.trim(), emotion, extractedPrompt: null }
+    return { cleanReply: working.trim(), emotion, extractedPrompt: null, appActions }
   }
 }
 
@@ -376,8 +467,14 @@ function detectMusicIntentClient(text = '') {
 export const KimiVisionStudio = memo(function KimiVisionStudio({
   items = [],
   categories = [],
+  folders = [],
   onImportToEditor,
   onQuickSavePrompt,
+  onDeletePromptDirect,
+  onCreateFolder,
+  onDeleteFolderDirect,
+  onOpenPromptById,
+  onNavigate,
   onCopyText,
   flash,
   ThreeDIcon,
@@ -456,6 +553,16 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
   const activeSessionIdRef = useRef(activeSessionId)
   const sessionLoadSeqRef = useRef(0)
   const userMutatedChatRef = useRef(false)
+  const itemsRef = useRef(items)
+  const foldersRef = useRef(folders)
+
+  useEffect(() => {
+    itemsRef.current = items
+  }, [items])
+
+  useEffect(() => {
+    foldersRef.current = folders
+  }, [folders])
 
   useEffect(() => {
     activeSessionIdRef.current = activeSessionId
@@ -644,13 +751,40 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     }
   }, [chatMessages, chatSessions, activeSessionId])
 
+  const workspaceContext = useMemo(() => {
+    const notesCount = items.filter((it) => it.notes || it.category === 'note').length
+    const favCount = items.filter((it) => it.favorite).length
+    const folderNames = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(folders) ? folders.map((f) => f?.name) : []),
+          ...items.map((it) => it.folder),
+        ]
+          .map((n) => String(n || '').trim())
+          .filter(Boolean)
+      )
+    )
+    const catStats = categories
+      .filter((c) => c.id !== 'all')
+      .map((c) => `${c.id}(${c.label}:${items.filter((it) => it.category === c.id).length})`)
+      .join(', ')
+    return [
+      `[สถานะสดของแอป MIX Image Prompt Archive • วันที่ ${getLocalDateString()}]`,
+      `- พรอมต์ทั้งหมด: ${items.length} รายการ | โน้ต: ${notesCount} | รายการโปรด: ${favCount} | โฟลเดอร์: ${folderNames.length}`,
+      catStats ? `- หมวดหมู่: ${catStats}` : '',
+      folderNames.length ? `- รายชื่อโฟลเดอร์ที่มี: ${folderNames.slice(0, 25).join(', ')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n')
+  }, [items, folders, categories])
+
   const vaultSummary = useMemo(() => {
     if (!useVaultContext || !items.length) return ''
     return items
       .slice(0, 12)
       .map((it, idx) => {
         const tags = Array.isArray(it.tags) && it.tags.length ? it.tags.slice(0, 5).join(', ') : '-'
-        return `${idx + 1}. [${it.category || 'main'} | ${it.tool || 'AI'}] ${it.title} (Tags: ${tags})`
+        return `${idx + 1}. [id:${it.id} | ${it.category || 'main'} | ${it.folder || '-'} | ${it.tool || 'AI'}] ${it.title} (Tags: ${tags})`
       })
       .join('\n')
   }, [useVaultContext, items])
@@ -921,6 +1055,503 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     return ''
   }
 
+  const findMatchingPrompts = (pool = [], { id, title, titleMatch } = {}) => {
+    if (id) {
+      const byId = pool.find((it) => it.id === String(id).trim())
+      if (byId) return [byId]
+    }
+    const needle = String(titleMatch || title || '').trim().toLowerCase()
+    if (!needle) return []
+    const exact = pool.filter((it) => String(it.title || '').trim().toLowerCase() === needle)
+    if (exact.length > 0) return exact
+    return pool.filter((it) => String(it.title || '').toLowerCase().includes(needle))
+  }
+
+  const executeReadAction = async (act, liveItems, liveFolders) => {
+    if (act.action === 'search_prompts') {
+      const q = String(act.query || '').trim().toLowerCase()
+      const cat = act.category && act.category !== 'all' ? normalizeCategoryValue(act.category, '') : ''
+      const fold = String(act.folder || '').trim().toLowerCase()
+      const favOnly = Boolean(act.favoriteOnly)
+      const limit = Math.min(20, Math.max(1, Number(act.limit) || 12))
+
+      const matched = liveItems.filter((it) => {
+        if (cat && it.category !== cat) return false
+        if (fold && !String(it.folder || '').toLowerCase().includes(fold)) return false
+        if (favOnly && !it.favorite) return false
+        if (!q) return true
+        const hay = [
+          it.title,
+          it.promptText,
+          it.negativePrompt,
+          it.notes,
+          it.tool,
+          it.folder,
+          it.category,
+          ...(Array.isArray(it.tags) ? it.tags : []),
+        ]
+          .join(' ')
+          .toLowerCase()
+        return hay.includes(q)
+      })
+
+      return {
+        action: 'search_prompts',
+        totalMatched: matched.length,
+        items: matched.slice(0, limit).map((it) => ({
+          id: it.id,
+          title: it.title,
+          category: it.category,
+          folder: it.folder || '',
+          tool: it.tool || '',
+          favorite: Boolean(it.favorite),
+          tags: Array.isArray(it.tags) ? it.tags.slice(0, 8) : [],
+          promptPreview: String(it.promptText || '').slice(0, 280),
+          negativePreview: String(it.negativePrompt || '').slice(0, 120),
+          notesPreview: String(it.notes || '').slice(0, 140),
+        })),
+      }
+    }
+
+    if (act.action === 'get_prompt_detail') {
+      const found = findMatchingPrompts(liveItems, act)
+      if (!found.length) {
+        return { action: 'get_prompt_detail', found: false, message: 'ไม่พบพรอมต์ที่ตรงกับชื่อหรือรหัสนี้ในคลัง' }
+      }
+      const target = found[0]
+      return {
+        action: 'get_prompt_detail',
+        found: true,
+        otherMatchesCount: Math.max(0, found.length - 1),
+        item: {
+          id: target.id,
+          title: target.title,
+          promptText: target.promptText || '',
+          negativePrompt: target.negativePrompt || '',
+          category: target.category || 'main',
+          folder: target.folder || '',
+          tool: target.tool || '',
+          tags: Array.isArray(target.tags) ? target.tags : [],
+          notes: target.notes || '',
+          favorite: Boolean(target.favorite),
+          updatedAt: target.updatedAt || '',
+        },
+      }
+    }
+
+    if (act.action === 'list_folders') {
+      const map = new Map()
+      for (const f of liveFolders || []) {
+        const key = `${f.category || 'all'}::${f.name}`
+        map.set(key, { name: f.name, category: f.category || 'all', count: 0 })
+      }
+      for (const it of liveItems) {
+        if (!it.folder) continue
+        const key = `${it.category || 'main'}::${it.folder}`
+        const existing = map.get(key) || { name: it.folder, category: it.category || 'main', count: 0 }
+        existing.count += 1
+        map.set(key, existing)
+      }
+      return {
+        action: 'list_folders',
+        totalFolders: map.size,
+        folders: Array.from(map.values()).slice(0, 40),
+      }
+    }
+
+    if (act.action === 'get_savings_summary') {
+      const [txns, accounts] = await Promise.all([
+        loadCloudSavings().catch(() => readLocalSavings()),
+        loadCloudAccounts().catch(() => readLocalAccounts()),
+      ])
+      const monthFilter = String(act.month || '').trim()
+      const scoped = monthFilter
+        ? txns.filter((t) => String(t.date || '').startsWith(monthFilter))
+        : txns
+      let totalIncome = 0
+      let totalExpense = 0
+      for (const t of scoped) {
+        const amt = Number(t.amount) || 0
+        if (t.type === 'expense') totalExpense += amt
+        else totalIncome += amt
+      }
+      const sortedRecent = [...scoped]
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+        .slice(0, 15)
+        .map((t) => ({
+          id: t.id,
+          date: t.date,
+          type: t.type,
+          amount: Number(t.amount) || 0,
+          label: t.label || '',
+        }))
+      return {
+        action: 'get_savings_summary',
+        month: monthFilter || 'all',
+        totalIncome,
+        totalExpense,
+        netBalance: totalIncome - totalExpense,
+        transactionCount: scoped.length,
+        recentTransactions: sortedRecent,
+        accountsCount: accounts.length,
+        accounts: accounts.slice(0, 10).map((a) => ({
+          bankName: a.bankName || a.name || '',
+          accountType: a.accountType || '',
+          holderName: a.holderName || '',
+        })),
+      }
+    }
+
+    return { action: act.action, error: 'Unsupported read action' }
+  }
+
+  const executeWriteOrDeleteAction = async (act, { workingItems, allowDirectDelete }) => {
+    const actionId = `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+
+    if (act.action === 'create_prompt') {
+      const cleanTitle = String(act.title || '').trim().slice(0, 100) || 'พรอมต์ใหม่จากจ๋องแจ๋ง'
+      const category = normalizeCategoryValue(act.category, 'main')
+      const draft = {
+        title: cleanTitle,
+        promptText: String(act.promptText || act.content || '').trim(),
+        negativePrompt: String(act.negativePrompt || '').trim(),
+        category,
+        folder: String(act.folder || '').trim(),
+        tool: String(act.tool || (category === 'sound' ? 'Suno AI' : category === 'note' ? 'Note' : 'GPT-Image 2.5')).trim(),
+        tags: Array.isArray(act.tags)
+          ? act.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 20)
+          : [],
+        notes: String(act.notes || '').trim(),
+        favorite: Boolean(act.favorite),
+        imageUrls: [],
+        imageFile: null,
+        precompressedPreview: '',
+      }
+      const saved = await onQuickSavePrompt?.(draft)
+      if (saved) workingItems.unshift(saved)
+      return {
+        id: actionId,
+        action: 'create_prompt',
+        status: 'done',
+        title: cleanTitle,
+        detail: `บันทึกลงหมวด "${categoryLabelMap.get(category) || category}"${draft.folder ? ` • โฟลเดอร์ "${draft.folder}"` : ''} และซิงค์ Firebase แล้ว`,
+        itemId: saved?.id || '',
+      }
+    }
+
+    if (act.action === 'update_prompt') {
+      const matches = findMatchingPrompts(workingItems, act)
+      if (!matches.length) {
+        return {
+          id: actionId,
+          action: 'update_prompt',
+          status: 'error',
+          title: act.titleMatch || act.id || 'ไม่พบพรอมต์',
+          detail: 'ไม่พบพรอมต์ที่ตรงกับชื่อหรือรหัสนี้ในคลัง',
+        }
+      }
+      const target = matches[0]
+      const patch = act.patch && typeof act.patch === 'object' ? act.patch : act
+      const nextCategory = patch.category ? normalizeCategoryValue(patch.category, target.category) : target.category
+      const mergedDraft = {
+        ...target,
+        id: target.id,
+        title: patch.title !== undefined ? String(patch.title).trim().slice(0, 100) : target.title,
+        promptText: patch.promptText !== undefined ? String(patch.promptText).trim() : target.promptText,
+        negativePrompt:
+          patch.negativePrompt !== undefined ? String(patch.negativePrompt).trim() : target.negativePrompt,
+        category: nextCategory,
+        folder: patch.folder !== undefined ? String(patch.folder).trim() : target.folder,
+        tool: patch.tool !== undefined ? String(patch.tool).trim() : target.tool,
+        tags: Array.isArray(patch.tags)
+          ? patch.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 20)
+          : target.tags,
+        notes: patch.notes !== undefined ? String(patch.notes).trim() : target.notes,
+        favorite: patch.favorite !== undefined ? Boolean(patch.favorite) : Boolean(target.favorite),
+        imageFile: null,
+        precompressedPreview: '',
+      }
+      const saved = await onQuickSavePrompt?.(mergedDraft)
+      if (saved) {
+        const idx = workingItems.findIndex((it) => it.id === target.id)
+        if (idx >= 0) workingItems[idx] = saved
+      }
+      return {
+        id: actionId,
+        action: 'update_prompt',
+        status: 'done',
+        title: mergedDraft.title,
+        detail: `อัปเดตข้อมูลในคลังและ Firebase เรียบร้อย${mergedDraft.folder ? ` • โฟลเดอร์ "${mergedDraft.folder}"` : ''}${mergedDraft.favorite ? ' • ⭐ รายการโปรด' : ''}`,
+        itemId: saved?.id || target.id,
+      }
+    }
+
+    if (act.action === 'delete_prompt') {
+      const matches = findMatchingPrompts(workingItems, act)
+      if (!matches.length) {
+        return {
+          id: actionId,
+          action: 'delete_prompt',
+          status: 'error',
+          title: act.titleMatch || act.id || 'ไม่พบพรอมต์',
+          detail: 'ไม่พบพรอมต์ที่ต้องการลบในคลัง',
+        }
+      }
+      if (matches.length === 1 && allowDirectDelete) {
+        const target = matches[0]
+        await onDeletePromptDirect?.(target)
+        const idx = workingItems.findIndex((it) => it.id === target.id)
+        if (idx >= 0) workingItems.splice(idx, 1)
+        return {
+          id: actionId,
+          action: 'delete_prompt',
+          status: 'done',
+          title: target.title,
+          detail: 'ลบออกจากคลังและ Firebase แล้ว (กดกู้คืนได้ทันทีหากเปลี่ยนใจ)',
+          itemId: target.id,
+          deletedSnapshot: target,
+        }
+      }
+      return {
+        id: actionId,
+        action: 'delete_prompt',
+        status: 'needs_confirm',
+        title: matches.length === 1 ? matches[0].title : `พบ ${matches.length} รายการที่ชื่อคล้ายกัน`,
+        detail:
+          matches.length === 1
+            ? 'กดยืนยันเพื่อลบพรอมต์นี้ออกจากคลังและ Firebase'
+            : 'เลือกรายการที่ต้องการลบจริงเพื่อความปลอดภัย',
+        candidates: matches.slice(0, 5),
+      }
+    }
+
+    if (act.action === 'create_folder') {
+      const cleanName = String(act.name || '').trim()
+      if (!cleanName) {
+        return { id: actionId, action: 'create_folder', status: 'error', title: 'ชื่อโฟลเดอร์ว่าง', detail: 'กรุณาระบุชื่อโฟลเดอร์' }
+      }
+      const cat = act.category === 'all' ? 'all' : normalizeCategoryValue(act.category, 'main')
+      await onCreateFolder?.(cleanName, cat)
+      return {
+        id: actionId,
+        action: 'create_folder',
+        status: 'done',
+        title: `โฟลเดอร์ "${cleanName}"`,
+        detail: `สร้างโฟลเดอร์ในหมวด "${cat === 'all' ? 'ทุกหมวด' : categoryLabelMap.get(cat) || cat}" แล้ว`,
+      }
+    }
+
+    if (act.action === 'delete_folder') {
+      const cleanName = String(act.name || '').trim()
+      if (!cleanName) {
+        return { id: actionId, action: 'delete_folder', status: 'error', title: 'ไม่พบชื่อโฟลเดอร์', detail: 'กรุณาระบุชื่อโฟลเดอร์ที่ต้องการลบ' }
+      }
+      if (allowDirectDelete) {
+        await onDeleteFolderDirect?.(cleanName, act.category || 'all')
+        return {
+          id: actionId,
+          action: 'delete_folder',
+          status: 'done',
+          title: `โฟลเดอร์ "${cleanName}"`,
+          detail: 'ลบโฟลเดอร์เรียบร้อยแล้ว (พรอมต์ข้างในยังปลอดภัยอยู่ในคลัง)',
+        }
+      }
+      return {
+        id: actionId,
+        action: 'delete_folder',
+        status: 'needs_confirm',
+        title: `โฟลเดอร์ "${cleanName}"`,
+        detail: 'กดยืนยันเพื่อลบโฟลเดอร์นี้ (พรอมต์ข้างในจะไม่ถูกลบ)',
+        pendingFolderName: cleanName,
+        pendingFolderCategory: act.category || 'all',
+      }
+    }
+
+    if (act.action === 'add_savings_txn') {
+      const amt = Number(act.amount)
+      if (!Number.isFinite(amt) || amt <= 0) {
+        return { id: actionId, action: 'add_savings_txn', status: 'error', title: 'จำนวนเงินไม่ถูกต้อง', detail: 'กรุณาระบุจำนวนเงินมากกว่า 0 บาท' }
+      }
+      const txnType = act.type === 'expense' ? 'expense' : 'income'
+      const txn = {
+        type: txnType,
+        amount: amt,
+        label: String(act.label || (txnType === 'expense' ? 'รายจ่ายจากแชท' : 'รายรับจากแชท')).trim(),
+        date: String(act.date || getLocalDateString()).trim(),
+      }
+      let savedId = `local-${Date.now()}`
+      try {
+        savedId = await saveCloudSavingsTxn(txn)
+      } catch {
+        // fallback to local
+      }
+      const currentTxns = readLocalSavings()
+      const fullTxn = { id: savedId, ...txn, createdAt: new Date().toISOString() }
+      writeLocalSavings([fullTxn, ...currentTxns])
+      flash?.(`บันทึก${txnType === 'expense' ? 'รายจ่าย' : 'รายรับ'} ฿${amt.toLocaleString()} แล้ว`)
+      return {
+        id: actionId,
+        action: 'add_savings_txn',
+        status: 'done',
+        title: `${txnType === 'expense' ? 'รายจ่าย' : 'รายรับ'} ฿${amt.toLocaleString()}`,
+        detail: `${txn.label} • วันที่ ${txn.date} (ซิงค์เข้าหน้าเงินออมแล้ว)`,
+        itemId: savedId,
+      }
+    }
+
+    if (act.action === 'delete_savings_txn') {
+      const txns = await loadCloudSavings().catch(() => readLocalSavings())
+      let target = act.id ? txns.find((t) => t.id === String(act.id).trim()) : null
+      if (!target && act.label) {
+        const needle = String(act.label).trim().toLowerCase()
+        target = txns.find((t) => String(t.label || '').toLowerCase().includes(needle))
+      }
+      if (!target) {
+        return { id: actionId, action: 'delete_savings_txn', status: 'error', title: 'ไม่พบรายการเงินออม', detail: 'ไม่พบรายการเงินออมที่ตรงกับคำสั่ง' }
+      }
+      await deleteCloudSavingsTxn(target.id)
+      writeLocalSavings(txns.filter((t) => t.id !== target.id))
+      flash?.(`ลบรายการเงินออม "${target.label || target.amount}" แล้ว`)
+      return {
+        id: actionId,
+        action: 'delete_savings_txn',
+        status: 'done',
+        title: `${target.type === 'expense' ? 'รายจ่าย' : 'รายรับ'} ฿${Number(target.amount || 0).toLocaleString()}`,
+        detail: `ลบรายการ "${target.label || '-'}" (${target.date}) ออกจากระบบเงินออมแล้ว`,
+        itemId: target.id,
+        deletedTxnSnapshot: target,
+      }
+    }
+
+    if (act.action === 'navigate') {
+      const validPages = new Set(['home', 'prompts', 'notes', 'savings', 'favorites', 'projects', 'reports', 'profile'])
+      const targetPage = validPages.has(act.page) ? act.page : 'home'
+      onNavigate?.(targetPage)
+      return {
+        id: actionId,
+        action: 'navigate',
+        status: 'done',
+        title: `เปิดหน้า ${targetPage}`,
+        detail: 'สลับไปยังหน้าเมนูที่สั่งเรียบร้อยแล้ว',
+      }
+    }
+
+    return null
+  }
+
+  const handleUndoDeletedAction = async (msgId, actionResult) => {
+    if (!actionResult) return
+    if (actionResult.action === 'delete_prompt' && actionResult.deletedSnapshot) {
+      const snap = actionResult.deletedSnapshot
+      const restored = await onQuickSavePrompt?.({
+        title: snap.title,
+        promptText: snap.promptText || '',
+        negativePrompt: snap.negativePrompt || '',
+        category: snap.category || 'main',
+        folder: snap.folder || '',
+        tool: snap.tool || '',
+        tags: Array.isArray(snap.tags) ? snap.tags : [],
+        notes: snap.notes || '',
+        favorite: Boolean(snap.favorite),
+        imageUrls: Array.isArray(snap.imageUrls) ? snap.imageUrls : [],
+        imageFile: null,
+        precompressedPreview: '',
+      })
+      setChatMessages((prev) =>
+        prev.map((m) =>
+          m.id !== msgId
+            ? m
+            : {
+                ...m,
+                actionResults: (m.actionResults || []).map((ar) =>
+                  ar.id === actionResult.id
+                    ? {
+                        ...ar,
+                        restored: true,
+                        itemId: restored?.id || ar.itemId,
+                        detail: 'กู้คืนพรอมต์กลับเข้าคลังและ Firebase เรียบร้อยแล้ว',
+                      }
+                    : ar
+                ),
+              }
+        )
+      )
+      flash?.(`กู้คืน “${snap.title}” กลับเข้าคลังแล้ว`)
+    } else if (actionResult.action === 'delete_savings_txn' && actionResult.deletedTxnSnapshot) {
+      const snap = actionResult.deletedTxnSnapshot
+      let restoredId = `local-${Date.now()}`
+      try {
+        restoredId = await saveCloudSavingsTxn({
+          type: snap.type,
+          amount: snap.amount,
+          label: snap.label,
+          date: snap.date,
+        })
+      } catch {
+        // local fallback
+      }
+      writeLocalSavings([{ ...snap, id: restoredId }, ...readLocalSavings()])
+      setChatMessages((prev) =>
+        prev.map((m) =>
+          m.id !== msgId
+            ? m
+            : {
+                ...m,
+                actionResults: (m.actionResults || []).map((ar) =>
+                  ar.id === actionResult.id
+                    ? { ...ar, restored: true, detail: 'กู้คืนรายการเงินออมกลับเข้าระบบแล้ว' }
+                    : ar
+                ),
+              }
+        )
+      )
+      flash?.('กู้คืนรายการเงินออมกลับเข้าระบบแล้ว')
+    }
+  }
+
+  const handleConfirmPendingDelete = async (msgId, actionResult, candidateItem = null) => {
+    if (actionResult.action === 'delete_prompt' && candidateItem) {
+      await onDeletePromptDirect?.(candidateItem)
+      setChatMessages((prev) =>
+        prev.map((m) =>
+          m.id !== msgId
+            ? m
+            : {
+                ...m,
+                actionResults: (m.actionResults || []).map((ar) =>
+                  ar.id === actionResult.id
+                    ? {
+                        ...ar,
+                        status: 'done',
+                        title: candidateItem.title,
+                        detail: 'ยืนยันลบออกจากคลังและ Firebase แล้ว',
+                        deletedSnapshot: candidateItem,
+                        candidates: undefined,
+                      }
+                    : ar
+                ),
+              }
+        )
+      )
+    } else if (actionResult.action === 'delete_folder' && actionResult.pendingFolderName) {
+      await onDeleteFolderDirect?.(actionResult.pendingFolderName, actionResult.pendingFolderCategory || 'all')
+      setChatMessages((prev) =>
+        prev.map((m) =>
+          m.id !== msgId
+            ? m
+            : {
+                ...m,
+                actionResults: (m.actionResults || []).map((ar) =>
+                  ar.id === actionResult.id
+                    ? { ...ar, status: 'done', detail: 'ยืนยันลบโฟลเดอร์เรียบร้อยแล้ว' }
+                    : ar
+                ),
+              }
+        )
+      )
+    }
+  }
+
   const handleSend = async (overrideText = null, overrideMode = null) => {
     if (sending) return
     const textToSend = (overrideText !== null ? overrideText : draftText).trim()
@@ -995,6 +1626,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         personaBrief,
         identityLock,
         sessionSummary,
+        workspaceContext,
         vaultSummary,
         effectiveMode,
       })
@@ -1042,89 +1674,144 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         }),
       ]
 
-      // Account for DeepSeek V4 reasoning_tokens inside max_tokens budget;
-      // Only send explicit thinking:disabled on text-only quick/eco turns (omit thinking on Vision turns for native multimodal compatibility)
       const useThinking =
         modelId === 'deepseek-v4-pro'
           ? true
           : payloadHasImages || (tier !== 'quick' && tokenSaverMode !== 'eco')
       const maxTokens =
         tier === 'quick' && !payloadHasImages
-          ? 1500
+          ? 1800
           : tier === 'studio' || payloadHasImages
           ? 6144
           : 8192
 
-      const requestBody = {
-        model: modelId,
-        messages: openAiMessages,
-        max_tokens: maxTokens,
-      }
-      if (modelId === 'deepseek-flash' && !useThinking && !payloadHasImages) {
-        requestBody.thinking = { type: 'disabled' }
-      }
-
-      const res = await fetch(endpointUrl.trim() || DEFAULT_DEEPSEEK_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey.trim()}`,
-        },
-        body: JSON.stringify(requestBody),
-      })
-
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        if (res.status === 401 || res.status === 403) {
-          setShowSettings(true)
+      const callDeepSeek = async (messagesPayload, allowDisableThinking = true) => {
+        const reqBody = {
+          model: modelId,
+          messages: messagesPayload,
+          max_tokens: maxTokens,
         }
-        throw new Error(data?.error?.message || data?.error || `DeepSeek API HTTP ${res.status}`)
+        if (allowDisableThinking && modelId === 'deepseek-flash' && !useThinking && !payloadHasImages) {
+          reqBody.thinking = { type: 'disabled' }
+        }
+        const res = await fetch(endpointUrl.trim() || DEFAULT_DEEPSEEK_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey.trim()}`,
+          },
+          body: JSON.stringify(reqBody),
+        })
+        const json = await res.json().catch(() => ({}))
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) {
+            setShowSettings(true)
+          }
+          throw new Error(json?.error?.message || json?.error || `DeepSeek API HTTP ${res.status}`)
+        }
+        return json
       }
 
-      const latencyMs = data?.metrics?.latencyMs || Math.max(1, Date.now() - startedAt)
-      const choice = data?.choices?.[0]
-      const choiceMsg = choice?.message
-      const finishReason = choice?.finish_reason || ''
-      const rawReply = choiceMsg?.content ?? data?.reply ?? ''
-      const reasoning = choiceMsg?.reasoning_content || data?.reasoning || ''
-      const parsed = data?.extractedPrompt
-        ? {
-            cleanReply: rawReply,
-            emotion: data.emotion || (detectedMusic ? 'music' : 'confident'),
-            extractedPrompt: data.extractedPrompt,
-          }
-        : parseAssistantOutput(rawReply, detectedMusic)
+      // Multi-round Agentic Loop: executes READ actions automatically and feeds real vault/savings data back to DeepSeek
+      const conversationPayload = [...openAiMessages]
+      const accumulatedUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0, effectiveInputTokens: 0 }
+      let hasUsageData = false
+      let finalData = null
+      let finalParsed = null
+      let finalReasoning = ''
+      let finalFinishReason = ''
+      const executedActionResults = []
+      const workingItems = [...itemsRef.current]
+      const allowDirectDelete = hasExplicitDeleteIntent(textToSend)
 
-      const rawUsage = data?.usage || null
-      const normalizedUsage = rawUsage
-        ? {
-            inputTokens: rawUsage.prompt_tokens ?? rawUsage.inputTokens ?? 0,
-            outputTokens: rawUsage.completion_tokens ?? rawUsage.outputTokens ?? 0,
-            totalTokens:
-              rawUsage.total_tokens ??
-              rawUsage.totalTokens ??
-              (rawUsage.prompt_tokens || 0) + (rawUsage.completion_tokens || 0),
-            effectiveInputTokens:
-              rawUsage.effectiveInputTokens ?? rawUsage.prompt_tokens ?? rawUsage.inputTokens ?? 0,
-          }
-        : null
+      for (let round = 0; round < 3; round++) {
+        const data = await callDeepSeek(conversationPayload, round === 0)
+        finalData = data
+        const rawUsage = data?.usage || null
+        if (rawUsage) {
+          hasUsageData = true
+          const inp = rawUsage.prompt_tokens ?? rawUsage.inputTokens ?? 0
+          const out = rawUsage.completion_tokens ?? rawUsage.outputTokens ?? 0
+          const tot = rawUsage.total_tokens ?? rawUsage.totalTokens ?? inp + out
+          accumulatedUsage.inputTokens += inp
+          accumulatedUsage.outputTokens += out
+          accumulatedUsage.totalTokens += tot
+          accumulatedUsage.effectiveInputTokens += rawUsage.effectiveInputTokens ?? inp
+        }
 
-      const fallbackReplyText = parsed.extractedPrompt
-        ? 'จ๋องแจ๋งวิเคราะห์และจัดทำพรอมต์เรียบร้อยแล้วครับ สามารถตรวจสอบและกดบันทึกลงคลังได้ทันที'
-        : finishReason === 'length' && reasoning
-        ? 'คำตอบยาวเกินงบโทเคนรอบนี้ครับลูกพี่ (ดูวิธีคิดด้านล่าง หรือกดสลับโหมดโทเคนเป็น "อัตโนมัติ/ฉบับเต็ม" แล้วส่งใหม่ได้ครับ)'
-        : 'ได้รับคำตอบเรียบร้อยแล้ว'
+        const choice = data?.choices?.[0]
+        const choiceMsg = choice?.message
+        finalFinishReason = choice?.finish_reason || ''
+        const rawReply = choiceMsg?.content ?? data?.reply ?? ''
+        const roundReasoning = String(choiceMsg?.reasoning_content || data?.reasoning || '').trim()
+        if (roundReasoning) {
+          finalReasoning = finalReasoning ? `${finalReasoning}\n\n---\n${roundReasoning}` : roundReasoning
+        }
+
+        const parsed = data?.extractedPrompt
+          ? {
+              cleanReply: rawReply,
+              emotion: data.emotion || (detectedMusic ? 'music' : 'confident'),
+              extractedPrompt: data.extractedPrompt,
+              appActions: [],
+            }
+          : parseAssistantOutput(rawReply, detectedMusic)
+        finalParsed = parsed
+
+        const allActs = Array.isArray(parsed.appActions) ? parsed.appActions : []
+        const readActs = allActs.filter((a) => READ_ACTION_TYPES.has(a.action))
+        const writeActs = allActs.filter((a) => !READ_ACTION_TYPES.has(a.action))
+
+        // Execute any write/delete actions emitted in this round
+        for (const wAct of writeActs) {
+          const resItem = await executeWriteOrDeleteAction(wAct, { workingItems, allowDirectDelete })
+          if (resItem) executedActionResults.push(resItem)
+        }
+
+        // If READ actions were requested and we still have follow-up rounds left, fetch real data and continue seamlessly
+        if (readActs.length > 0 && round < 2) {
+          const readPayloads = []
+          for (const rAct of readActs.slice(0, 4)) {
+            const readRes = await executeReadAction(rAct, workingItems, foldersRef.current)
+            readPayloads.push(readRes)
+          }
+          conversationPayload.push({ role: 'assistant', content: rawReply || '<APP_ACTION />' })
+          conversationPayload.push({
+            role: 'user',
+            content: [
+              '[APP_TOOL_RESULT — ข้อมูลจริงจากระบบ MIX Image Prompt Archive / Firebase]',
+              JSON.stringify(readPayloads, null, 2).slice(0, 14000),
+              'นำข้อมูลจริงด้านบนไปตอบลูกพี่ได้เลย (หรือหากลูกพี่สั่งแก้ไข/เซฟ/ลบต่อ ให้แนบ <APP_ACTION> ที่ต้องทำโดยอ้างอิง id จริงจากข้อมูลนี้)',
+            ].join('\n'),
+          })
+          continue
+        }
+        break
+      }
+
+      const latencyMs = finalData?.metrics?.latencyMs || Math.max(1, Date.now() - startedAt)
+      const normalizedUsage = hasUsageData ? accumulatedUsage : null
+
+      const fallbackReplyText =
+        executedActionResults.length > 0
+          ? 'ดำเนินการจัดการข้อมูลในระบบ MIX Image Prompt Archive เรียบร้อยแล้วครับลูกพี่'
+          : finalParsed?.extractedPrompt
+          ? 'จ๋องแจ๋งวิเคราะห์และจัดทำพรอมต์เรียบร้อยแล้วครับ สามารถตรวจสอบและกดบันทึกลงคลังได้ทันที'
+          : finalFinishReason === 'length' && finalReasoning
+          ? 'คำตอบยาวเกินงบโทเคนรอบนี้ครับลูกพี่ (ดูวิธีคิดด้านล่าง หรือกดสลับโหมดโทเคนเป็น "อัตโนมัติ/ฉบับเต็ม" แล้วส่งใหม่ได้ครับ)'
+          : 'ได้รับคำตอบเรียบร้อยแล้ว'
 
       const assistantMsg = {
         id: `a-${Date.now()}`,
         role: 'assistant',
-        text: parsed.cleanReply || fallbackReplyText,
-        emotion: parsed.emotion || (detectedMusic ? 'music' : 'confident'),
-        reasoning: String(reasoning || '').trim(),
-        extractedPrompt: parsed.extractedPrompt || null,
+        text: finalParsed?.cleanReply || fallbackReplyText,
+        emotion: finalParsed?.emotion || (detectedMusic ? 'music' : 'confident'),
+        reasoning: finalReasoning,
+        extractedPrompt: finalParsed?.extractedPrompt || null,
+        actionResults: executedActionResults,
         sunoMeta: { musicKnowledgeLoaded: tier === 'suno', promptTier: tier },
         promptTier: tier,
-        modelId: data?.model || modelId,
+        modelId: finalData?.model || modelId,
         usage: normalizedUsage,
         latencyMs,
         createdAt: new Date().toISOString(),
@@ -1983,6 +2670,86 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
                     <div className="kimi-msg-text">{renderFormattedText(msg.text)}</div>
 
+                    {Array.isArray(msg.actionResults) && msg.actionResults.length > 0 && (
+                      <div className="jongjang-action-results-list">
+                        {msg.actionResults.map((ar) => {
+                          const badgeText =
+                            ar.restored
+                              ? '↺ กู้คืนแล้ว'
+                              : ar.status === 'error'
+                              ? '❌ ไม่สำเร็จ'
+                              : ar.status === 'needs_confirm'
+                              ? '⚠️ รอยืนยัน'
+                              : ar.action === 'delete_prompt' || ar.action === 'delete_folder' || ar.action === 'delete_savings_txn'
+                              ? '🗑️ ลบแล้ว'
+                              : ar.action === 'update_prompt'
+                              ? '✏️ อัปเดตแล้ว'
+                              : '✅ ดำเนินการแล้ว'
+                          return (
+                            <div
+                              key={ar.id || `${ar.action}-${ar.title}`}
+                              className={`jongjang-action-card is-${ar.restored ? 'done' : ar.status || 'done'}`}
+                            >
+                              <div className="jongjang-action-card-top">
+                                <span className="jongjang-action-badge">{badgeText}</span>
+                                <strong>{ar.title}</strong>
+                              </div>
+                              {ar.detail && <p className="jongjang-action-detail">{ar.detail}</p>}
+
+                              <div className="jongjang-action-btns">
+                                {ar.status === 'done' &&
+                                  !ar.restored &&
+                                  ar.itemId &&
+                                  (ar.action === 'create_prompt' || ar.action === 'update_prompt') && (
+                                    <button
+                                      type="button"
+                                      className="kimi-mini-copy"
+                                      onClick={() => onOpenPromptById?.(ar.itemId)}
+                                    >
+                                      👁️ เปิดดูในคลัง
+                                    </button>
+                                  )}
+
+                                {ar.status === 'done' &&
+                                  !ar.restored &&
+                                  (ar.deletedSnapshot || ar.deletedTxnSnapshot) && (
+                                    <button
+                                      type="button"
+                                      className="kimi-mini-copy"
+                                      onClick={() => handleUndoDeletedAction(msg.id, ar)}
+                                    >
+                                      ↺ กู้คืน (Undo)
+                                    </button>
+                                  )}
+
+                                {ar.status === 'needs_confirm' && Array.isArray(ar.candidates) &&
+                                  ar.candidates.map((cand) => (
+                                    <button
+                                      key={cand.id}
+                                      type="button"
+                                      className="kimi-mini-copy is-danger"
+                                      onClick={() => handleConfirmPendingDelete(msg.id, ar, cand)}
+                                    >
+                                      🗑️ ยืนยันลบ “{cand.title}”
+                                    </button>
+                                  ))}
+
+                                {ar.status === 'needs_confirm' && ar.action === 'delete_folder' && (
+                                  <button
+                                    type="button"
+                                    className="kimi-mini-copy is-danger"
+                                    onClick={() => handleConfirmPendingDelete(msg.id, ar)}
+                                  >
+                                    🗑️ ยืนยันลบโฟลเดอร์ “{ar.pendingFolderName}”
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+
                     {msg.reasoning && (
                       <div className="kimi-reasoning-box">
                         <button
@@ -2104,7 +2871,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                     <span />
                     <span />
                     <span />
-                    <p>จ๋องแจ๋งกำลังวิเคราะห์ตาม SOP และจัดเตรียมคำตอบที่ดีที่สุด...</p>
+                    <p>จ๋องแจ๋งกำลังดึงข้อมูลและจัดการคำสั่งในระบบ MIX Image...</p>
                   </div>
                 </div>
               </div>
@@ -2192,7 +2959,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                 handleSend()
               }
             }}
-            placeholder="ลากรูป / Ctrl+V วางรูป หรือสั่งงานจ๋องแจ๋ง (แกะพรอมต์, แต่งเพลง Suno v6, วางแผนงาน)..."
+            placeholder="ลากรูป / Ctrl+V หรือสั่งงานจ๋องแจ๋ง (ดึงพรอมต์ในคลัง, เขียนแล้วเซฟ, แก้ไข/ลบข้อมูล, แต่งเพลง Suno v6)..."
           />
 
           <button

@@ -6036,20 +6036,14 @@ function App() {
     return clean
   }
 
-  // ลบโฟลเดอร์ (โดยไม่ลบพรอมต์ข้างใน แค่นำพรอมต์ออกจากโฟลเดอร์นั้น) — ลบเฉพาะโฟลเดอร์ในห้องของมันเท่านั้น
-  const removeFolder = async (folderObj, e) => {
-    e?.stopPropagation()
-    if (
-      !window.confirm(
-        `ต้องการลบโฟลเดอร์ “${folderObj.name}” ใช่หรือไม่?\n(พรอมต์ข้างในจะไม่ถูกลบ แต่จะถูกนำออกจากโฟลเดอร์)`
-      )
-    ) {
-      return
-    }
-    // มุมมอง "ทั้งหมด" ลบชื่อนี้ทุกห้อง / มุมมองในห้อง ลบเฉพาะห้องนั้น
-    const allScope = categoryFilter === 'all'
-    const sameScope = (cat) => allScope || (cat || 'all') === folderObj.category
-    const doomed = folders.filter((f) => f.name === folderObj.name && sameScope(f.category || 'all'))
+  const removeFolderDirect = async (folderName, targetCategory = 'all') => {
+    const clean = (folderName || '').trim()
+    if (!clean) return false
+    const allScope = !targetCategory || targetCategory === 'all'
+    const sameScope = (cat) => allScope || (cat || 'all') === targetCategory
+    const doomed = folders.filter(
+      (f) => f.name.toLowerCase() === clean.toLowerCase() && sameScope(f.category || 'all')
+    )
     const nextFolders = folders.filter((f) => !doomed.includes(f))
     setFolders(nextFolders)
     writeLocalFolders(nextFolders)
@@ -6057,7 +6051,10 @@ function App() {
 
     const affected = []
     const nextItems = items.map((item) => {
-      if (item.folder === folderObj.name && (allScope || item.category === folderObj.category)) {
+      if (
+        (item.folder || '').toLowerCase() === clean.toLowerCase() &&
+        (allScope || item.category === targetCategory)
+      ) {
         const updated = { ...item, folder: '' }
         affected.push(updated)
         return updated
@@ -6069,10 +6066,24 @@ function App() {
     if (affected.length) {
       updateCloudPromptsOrder(affected)
     }
-    if (folderFilter === folderObj.name) {
+    if ((folderFilter || '').toLowerCase() === clean.toLowerCase()) {
       setFolderFilter('all')
     }
-    flash(`ลบโฟลเดอร์ “${folderObj.name}” แล้ว`)
+    flash(`ลบโฟลเดอร์ “${clean}” แล้ว`)
+    return true
+  }
+
+  // ลบโฟลเดอร์ (โดยไม่ลบพรอมต์ข้างใน แค่นำพรอมต์ออกจากโฟลเดอร์นั้น) — ลบเฉพาะโฟลเดอร์ในห้องของมันเท่านั้น
+  const removeFolder = async (folderObj, e) => {
+    e?.stopPropagation()
+    if (
+      !window.confirm(
+        `ต้องการลบโฟลเดอร์ “${folderObj.name}” ใช่หรือไม่?\n(พรอมต์ข้างในจะไม่ถูกลบ แต่จะถูกนำออกจากโฟลเดอร์)`
+      )
+    ) {
+      return
+    }
+    await removeFolderDirect(folderObj.name, categoryFilter === 'all' ? 'all' : folderObj.category)
   }
 
   // ย้ายพรอมต์ไปยังโฟลเดอร์ที่เลือก (พร้อมปรับหมวดหมู่ให้สอดคล้องกับโฟลเดอร์โดยอัตโนมัติ)
@@ -6239,6 +6250,7 @@ function App() {
       closePromptEditor()
       flash(isEditing ? 'บันทึกการแก้ไขแล้ว' : 'บันทึกพรอมต์ใหม่แล้ว')
       setCloudState('Firebase พร้อม')
+      return saved
     } catch (error) {
       const localId = editingId || `local-${Date.now()}`
       const localImage =
@@ -6265,25 +6277,21 @@ function App() {
       closePromptEditor()
       setCloudState('ใช้ข้อมูลในเครื่อง')
       flash(`บันทึกในเครื่องแล้ว: ${error?.message?.slice(0, 60) || 'Firebase ยังไม่พร้อม'}`)
+      return saved
     }
   }
 
-  const deleteItem = (item) => {
-    if (!item?.id) return
-    setDeleteConfirmItem(item)
-  }
-
-  const confirmDeleteItem = async () => {
-    const item = deleteConfirmItem
-    if (!item?.id) return
-    setDeleteConfirmItem(null)
+  const deleteItemDirect = async (item) => {
+    if (!item?.id) return false
     const targetId = item.id
     const targetTitle = item.title
 
     // 1. Optimistic UI: ตัดรายการออกจาก state และลดจำนวนพรอมต์รวมทันที
-    const next = items.filter((current) => current.id !== targetId)
-    setItems(next)
-    writeLocalPrompts(next)
+    setItems((prev) => {
+      const next = prev.filter((current) => current.id !== targetId)
+      writeLocalPrompts(next)
+      return next
+    })
     if (detailItem?.id === targetId) {
       setDetailItem(null)
     }
@@ -6295,6 +6303,19 @@ function App() {
     } catch (err) {
       console.warn('ลบข้อมูลบนคลาวด์ไม่สำเร็จ (ลบในเครื่องเรียบร้อยแล้ว):', err)
     }
+    return true
+  }
+
+  const deleteItem = (item) => {
+    if (!item?.id) return
+    setDeleteConfirmItem(item)
+  }
+
+  const confirmDeleteItem = async () => {
+    const item = deleteConfirmItem
+    if (!item?.id) return
+    setDeleteConfirmItem(null)
+    await deleteItemDirect(item)
   }
 
   const toggleFavorite = async (item) => {
@@ -7582,11 +7603,20 @@ function App() {
             <KimiVisionStudio
               items={items}
               categories={categories}
+              folders={allFolders}
               flash={flash}
               ThreeDIcon={ThreeDIcon}
               Icon={Icon}
               onCopyText={copyPromptText}
               onQuickSavePrompt={saveItem}
+              onDeletePromptDirect={deleteItemDirect}
+              onCreateFolder={createFolder}
+              onDeleteFolderDirect={removeFolderDirect}
+              onOpenPromptById={(id) => {
+                const found = items.find((it) => it.id === id)
+                if (found) setDetailItem(found)
+              }}
+              onNavigate={handleSelectMenu}
               onImportToEditor={(prefill) => {
                 setEditorItem({
                   ...emptyForm,

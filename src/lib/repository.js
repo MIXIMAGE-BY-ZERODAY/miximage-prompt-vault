@@ -710,6 +710,7 @@ const normalizeChatMessage = (id, data = {}) => ({
   emotion: data.emotion || '',
   reasoning: data.reasoning || '',
   extractedPrompt: data.extractedPrompt || null,
+  actionResults: Array.isArray(data.actionResults) ? data.actionResults : [],
   sunoMeta: data.sunoMeta || null,
   promptTier: data.promptTier || '',
   modelId: data.modelId || '',
@@ -829,6 +830,18 @@ export const saveCloudChatTurn = async ({ session, newMessages = [], allMessages
       }
     }
 
+    const compactActionResults = Array.isArray(msg.actionResults)
+      ? msg.actionResults.slice(0, 10).map((ar) => ({
+          id: ar.id || '',
+          action: ar.action || '',
+          status: ar.status || 'done',
+          title: String(ar.title || '').slice(0, 120),
+          detail: String(ar.detail || '').slice(0, 240),
+          itemId: ar.itemId || '',
+          restored: Boolean(ar.restored),
+        }))
+      : []
+
     await setDoc(
       doc(db, CHATS_COLLECTION, session.id, 'messages', msg.id),
       {
@@ -837,6 +850,7 @@ export const saveCloudChatTurn = async ({ session, newMessages = [], allMessages
         emotion: msg.emotion || '',
         reasoning: String(msg.reasoning || '').slice(0, 20000),
         extractedPrompt: msg.extractedPrompt || null,
+        actionResults: compactActionResults,
         sunoMeta: msg.sunoMeta || null,
         promptTier: msg.promptTier || '',
         modelId: msg.modelId || '',

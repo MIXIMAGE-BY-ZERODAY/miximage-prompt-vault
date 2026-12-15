@@ -619,6 +619,93 @@ body,
 }
 
 /* --------------------------------------------------------------------------
+   9b. JONGJANG SYSTEM ACTION RESULT CARDS (CRUD + UNDO + CONFIRM)
+   -------------------------------------------------------------------------- */
+.jongjang-action-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.7rem;
+}
+
+.jongjang-action-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.72rem 0.85rem;
+  border-radius: 14px;
+  background: var(--silver-card) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  border-bottom: 2px solid rgba(24, 32, 44, 0.18) !important;
+  box-shadow: var(--shadow-3d-card) !important;
+}
+
+.jongjang-action-card.is-needs_confirm {
+  border-color: rgba(245, 158, 11, 0.55) !important;
+}
+
+.jongjang-action-card.is-error {
+  border-color: rgba(239, 68, 68, 0.45) !important;
+}
+
+.jongjang-action-card-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+  color: var(--text-metal-primary);
+}
+
+.jongjang-action-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--gunmetal-active);
+  color: #f8fafc;
+  border: 1px solid var(--gunmetal-border);
+  box-shadow: 0 2px 6px rgba(15, 20, 28, 0.2);
+}
+
+.jongjang-action-card.is-needs_confirm .jongjang-action-badge {
+  background: linear-gradient(145deg, #b45309 0%, #92400e 100%);
+  border-color: #d97706;
+}
+
+.jongjang-action-card.is-error .jongjang-action-badge {
+  background: linear-gradient(145deg, #b91c1c 0%, #991b1b 100%);
+  border-color: #ef4444;
+}
+
+.jongjang-action-detail {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-metal-secondary);
+  line-height: 1.45;
+}
+
+.jongjang-action-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+}
+
+.kimi-mini-copy.is-danger {
+  background: linear-gradient(145deg, #fee2e2 0%, #fecaca 100%) !important;
+  border-color: rgba(220, 38, 38, 0.45) !important;
+  color: #991b1b !important;
+}
+
+.kimi-mini-copy.is-danger:hover {
+  background: linear-gradient(145deg, #dc2626 0%, #b91c1c 100%) !important;
+  color: #ffffff !important;
+}
+
+/* --------------------------------------------------------------------------
    10. MOBILE & TABLET RESPONSIVE GUARD (Zero Horizontal Overflow, 120FPS Touch)
    -------------------------------------------------------------------------- */
 @media (max-width: 1023px) {
