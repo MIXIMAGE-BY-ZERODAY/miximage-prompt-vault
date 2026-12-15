@@ -1,0 +1,673 @@
+/* ==========================================================================
+   MIX IMAGE ART & AUDIO — ANODIZED MATTE SILVER 3D UI SKIN
+   Standalone Skin Layer (Imported Last in src/main.jsx)
+   Covers: Prompt Archive, JongJang AI / KimiVisionStudio, MIX Tools Panel,
+           Savings & Virtual Accounts, Profile, Reports, PIN Gate & Modals
+   ========================================================================== */
+:root {
+  /* พื้นผิวโลหะเงินด้าน (Matte Aluminum Surfaces) */
+  --silver-bg-base: linear-gradient(135deg, #cbd2dc 0%, #b6bfcb 100%);
+  --silver-panel: linear-gradient(155deg, #e4e9ef 0%, #cfd6e0 55%, #c2cbd6 100%);
+  --silver-card: linear-gradient(145deg, #edf1f5 0%, #d6dde6 100%);
+  --silver-card-hover: linear-gradient(145deg, #f4f7fa 0%, #dde3ec 100%);
+  --silver-recessed: #c3cbd5;
+
+  /* โลหะรมดำสำหรับปุ่ม Active และหัวข้อหลัก (Anodized Gunmetal) */
+  --gunmetal-active: linear-gradient(145deg, #2a313b 0%, #171b21 100%);
+  --gunmetal-active-hover: linear-gradient(145deg, #343d4a 0%, #1f252d 100%);
+  --gunmetal-border: #3d4654;
+
+  /* เส้นแสงและเงา 3D (Specular Highlights & Depth Shadows) */
+  --rim-light: rgba(255, 255, 255, 0.85);
+  --rim-dark: rgba(24, 32, 44, 0.22);
+  --shadow-3d-panel:
+    0 12px 28px rgba(22, 29, 38, 0.16),
+    inset 0 1.5px 0 var(--rim-light),
+    inset 0 -1px 0 var(--rim-dark);
+  --shadow-3d-card:
+    0 5px 12px rgba(24, 32, 44, 0.12),
+    0 1px 2px rgba(24, 32, 44, 0.08),
+    inset 0 1px 0 var(--rim-light),
+    inset 0 -1.5px 0 rgba(24, 32, 44, 0.10);
+  --shadow-3d-card-hover:
+    0 9px 20px rgba(24, 32, 44, 0.17),
+    0 2px 4px rgba(24, 32, 44, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  --shadow-3d-inset:
+    inset 2px 2px 5px rgba(22, 29, 38, 0.20),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.78);
+  --shadow-gunmetal:
+    0 6px 14px rgba(15, 20, 28, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1.5px 0 rgba(0, 0, 0, 0.35);
+
+  /* สีตัวอักษรและจุดเน้น (Typography & Accents) */
+  --text-metal-primary: #181e26;
+  --text-metal-secondary: #4a5565;
+  --accent-cyan: #0ea5e9;
+  --accent-cyan-glow: 0 0 10px rgba(14, 165, 233, 0.35);
+
+  /* Override Legacy Design Tokens */
+  --sage-green: #222933;
+  --sage-hover: #171b21;
+  --sage-deep: #12161c;
+  --moss-green: #8e9aac;
+  --mist: #b8c2cf;
+  --mist-soft: #cfd6e0;
+  --ivory: #cbd2dc;
+  --bg-main: #cbd2dc;
+  --bg-sidebar: #d7dde6;
+  --bg-content: #cbd2dc;
+  --bg-card: #e5eaf0;
+  --bg-elevated: #edf1f5;
+  --border-primary: rgba(255, 255, 255, 0.62);
+  --border-subtle: rgba(24, 32, 44, 0.12);
+  --divider: rgba(24, 32, 44, 0.14);
+  --text-primary: #181e26;
+  --text-secondary: #374151;
+  --text-muted: #4a5565;
+  --text-disabled: #7d8898;
+}
+
+/* --------------------------------------------------------------------------
+   1. GLOBAL MATTE ALUMINUM CANVAS & BASE TYPOGRAPHY
+   -------------------------------------------------------------------------- */
+html,
+body,
+#root {
+  background: var(--silver-bg-base) !important;
+  background-attachment: scroll !important;
+  color: var(--text-metal-primary) !important;
+}
+
+.topbar-subtitle,
+.eyebrow,
+.section-subtext,
+.folder-hint-sub,
+.profile-bio,
+.kimi-hero-info p,
+.kimi-config-head span,
+.savings-hero-label,
+.savings-accounts-section .eyebrow,
+.savings-hero .eyebrow {
+  color: var(--text-metal-secondary) !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. 3-COLUMN STRUCTURAL PANELS (Sidebar ซ้าย / พื้นที่กลาง / แผง MIX ขวา)
+   -------------------------------------------------------------------------- */
+.sidebar,
+.right-sidebar {
+  background: var(--silver-panel) !important;
+  border: 1px solid rgba(255, 255, 255, 0.6) !important;
+  box-shadow: var(--shadow-3d-panel) !important;
+}
+
+/* Desktop 3-column framed matte panels (respects existing flex 100% height layout) */
+@media (min-width: 1024px) {
+  .app-shell {
+    background: transparent !important;
+  }
+
+  .sidebar,
+  .right-sidebar,
+  .main-content {
+    background: var(--silver-panel) !important;
+    border: 1px solid rgba(255, 255, 255, 0.58) !important;
+    box-shadow: var(--shadow-3d-panel) !important;
+    border-radius: 18px !important;
+  }
+}
+
+.topbar {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(24, 32, 44, 0.12) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.58) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.mobile-topbar {
+  background: linear-gradient(180deg, rgba(232, 237, 243, 0.96) 0%, rgba(210, 217, 227, 0.96) 100%) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow: 0 4px 12px rgba(22, 29, 38, 0.10), inset 0 1px 0 var(--rim-light) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.mobile-nav {
+  background: linear-gradient(180deg, rgba(232, 237, 243, 0.97) 0%, rgba(204, 212, 223, 0.98) 100%) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.75) !important;
+  box-shadow: 0 -8px 24px rgba(22, 29, 38, 0.14), inset 0 1px 0 var(--rim-light) !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. MATTE SILVER 3D CARDS (All App Views, Studios & Panels)
+   -------------------------------------------------------------------------- */
+.hero-strip,
+.ai-suite-banner {
+  background:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.05) 42%, rgba(182, 191, 203, 0.25) 75%, rgba(255, 255, 255, 0.45) 100%),
+    var(--silver-card) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  border-bottom: 2.5px solid rgba(24, 32, 44, 0.22) !important;
+  box-shadow: var(--shadow-3d-panel) !important;
+  border-radius: 18px !important;
+}
+
+.glass-panel,
+.prompt-card,
+.stat-card,
+.category-visual-card,
+.quick-tool-card:not(.primary-tool),
+.ai-suite-card,
+.right-panel-card,
+.profile-panel,
+.profile-downloads-card,
+.profile-dl-item,
+.sidebar-storage-card,
+.icon-catalog-card,
+.kimi-hero-card,
+.kimi-config-card,
+.kimi-chat-board,
+.kimi-composer-card,
+.kimi-extracted-card,
+.kimi-msg-row.is-assistant .kimi-msg-bubble,
+.jongjang-module-card,
+.jongjang-history-item,
+.jongjang-emotion-card,
+.jongjang-token-summary-card,
+.jongjang-token-stat-tile:not(.is-primary),
+.jongjang-token-session-row,
+.savings-hero,
+.savings-form-card,
+.savings-history-card,
+.savings-accounts-section,
+.savings-stat,
+.savings-txn-row,
+.month-stat,
+.profile-stat-item,
+.right-metric-pill,
+.right-ai-tile:not(.kimi-highlight-tile) {
+  background: var(--silver-card) !important;
+  border: 1px solid rgba(255, 255, 255, 0.68) !important;
+  border-bottom: 2px solid rgba(24, 32, 44, 0.18) !important;
+  box-shadow: var(--shadow-3d-card) !important;
+  border-radius: 14px !important;
+  color: var(--text-metal-primary) !important;
+}
+
+.kimi-hero-card,
+.kimi-config-card,
+.kimi-chat-board,
+.kimi-composer-card,
+.profile-panel,
+.profile-downloads-card,
+.savings-hero,
+.savings-form-card,
+.savings-history-card,
+.savings-accounts-section,
+.right-panel-card {
+  border-radius: 16px !important;
+}
+
+/* Desktop Hover 3D Lift (GPU-smooth; disabled on touch devices) */
+@media (hover: hover) and (pointer: fine) {
+  .prompt-card,
+  .stat-card,
+  .category-visual-card,
+  .quick-tool-card:not(.primary-tool),
+  .ai-suite-card,
+  .profile-dl-item,
+  .sidebar-link-btn,
+  .right-ai-tile,
+  .jongjang-history-item {
+    transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease !important;
+  }
+
+  .prompt-card:hover,
+  .stat-card:hover,
+  .category-visual-card:hover,
+  .quick-tool-card:not(.primary-tool):hover,
+  .ai-suite-card:hover,
+  .profile-dl-item:hover,
+  .sidebar-link-btn:hover,
+  .right-ai-tile:hover,
+  .jongjang-history-item:hover {
+    background: var(--silver-card-hover) !important;
+    transform: translateY(-2px) !important;
+    box-shadow: var(--shadow-3d-card-hover) !important;
+  }
+
+  .prompt-card:active,
+  .stat-card:active,
+  .category-visual-card:active,
+  .quick-tool-card:not(.primary-tool):active,
+  .ai-suite-card:active,
+  .profile-dl-item:active {
+    transform: translateY(1px) !important;
+  }
+}
+
+.category-visual-card.selected,
+.stat-card.stat-active,
+.jongjang-history-item.is-active,
+.jongjang-token-session-row.is-active,
+.right-ai-tile.kimi-highlight-tile {
+  background: linear-gradient(145deg, #f3f6fa 0%, #dce4ee 100%) !important;
+  border: 1.5px solid var(--accent-cyan) !important;
+  box-shadow:
+    0 6px 16px rgba(14, 165, 233, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+/* Matte Aluminum 3D Icon Housings */
+.stat-card .stat-icon,
+.quick-tool-card:not(.primary-tool) .qt-icon,
+.ai-suite-icon-wrap,
+.sidebar-link-3d-icon,
+.cat-visual-thumb.cat-3d-full,
+.downloads-icon-bubble,
+.savings-hero-icon-box,
+.user-profile-avatar-frame {
+  background: linear-gradient(145deg, #f4f7fa 0%, #cfd7e2 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.8) !important;
+  border-bottom: 2px solid rgba(24, 32, 44, 0.20) !important;
+  box-shadow:
+    0 4px 10px rgba(24, 32, 44, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. RECESSED CNC SLOTS (Search, Inputs, Textareas, Chat Box, Progress Track)
+   -------------------------------------------------------------------------- */
+.topbar-global-search,
+.mobile-global-search,
+.kimi-chat-input,
+.kimi-config-field input,
+.kimi-persona-textarea,
+.kimi-model-select,
+.editor-form input:not([type="checkbox"]):not([type="radio"]),
+.editor-form textarea,
+.editor-form select,
+.savings-field input,
+.savings-month-select,
+.gallery-sort-wrap,
+.account-input,
+.account-select,
+.create-folder-input-wrap,
+.create-folder-category-select,
+.storage-progress-track,
+.jongjang-token-bar-track,
+.phone-keypad-card,
+.kimi-reasoning-box,
+.kimi-ext-block {
+  background: var(--silver-recessed) !important;
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
+  box-shadow: var(--shadow-3d-inset) !important;
+  color: var(--text-metal-primary) !important;
+  border-radius: 12px !important;
+}
+
+.topbar-global-search input,
+.mobile-global-search input,
+.create-folder-input-wrap input,
+.gallery-sort-select {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--text-metal-primary) !important;
+}
+
+.topbar-global-search input::placeholder,
+.mobile-global-search input::placeholder,
+.kimi-chat-input::placeholder,
+.editor-form input::placeholder,
+.editor-form textarea::placeholder,
+.savings-field input::placeholder {
+  color: #5b6778 !important;
+}
+
+.topbar-global-search:focus-within,
+.mobile-global-search:focus-within,
+.kimi-chat-input:focus,
+.kimi-config-field input:focus,
+.kimi-persona-textarea:focus,
+.editor-form input:focus,
+.editor-form textarea:focus,
+.editor-form select:focus,
+.savings-field input:focus,
+.account-input:focus {
+  border-color: var(--accent-cyan) !important;
+  box-shadow:
+    var(--shadow-3d-inset),
+    0 0 0 2.5px rgba(14, 165, 233, 0.24) !important;
+  outline: none !important;
+}
+
+/* Progress Bar CNC Fill (Gunmetal -> Cyan Glow) */
+.storage-progress-track,
+.jongjang-token-bar-track {
+  border-radius: 999px !important;
+  overflow: hidden !important;
+}
+
+.storage-progress-fill,
+.jongjang-token-bar-fill {
+  background: linear-gradient(90deg, #1e293b 0%, #0ea5e9 100%) !important;
+  box-shadow: var(--accent-cyan-glow) !important;
+  border-radius: 999px !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. TACTILE MATTE SILVER BUTTONS, PILLS & CHIPS
+   -------------------------------------------------------------------------- */
+.secondary-button,
+.hero-kimi-btn,
+.kimi-top-btn:not(.active),
+.pill-outline-btn,
+.create-folder-btn,
+.quick-pill:not(.active),
+.folder-tile:not(.selected),
+.popular-tag-pill:not(.active),
+.sidebar-link-btn,
+.right-action-btn:not(.primary),
+.right-cloud-sync-btn,
+.top-widget-btn,
+.round-button,
+.topbar-icon-btn,
+.topbar-profile-pill,
+.sidebar-collapse-btn,
+.drawer-close-btn,
+.mobile-icon-btn,
+.tablet-tools-toggle-btn:not(.active),
+.kimi-toggle-pill:not(.active),
+.kimi-starter-chip,
+.kimi-quick-chip,
+.kimi-mini-copy,
+.kimi-attach-btn,
+.kimi-eye-btn,
+.view-mode-btn:not(.active),
+.page-num-btn:not(.active),
+.page-arrow-btn,
+.page-show-all-btn:not(.active),
+.storage-dl-mini-btn,
+.account-tab-pill:not(.active),
+.nav-button:not(.active),
+.phone-key-btn,
+.tag-pill,
+.kimi-ext-pill {
+  background: linear-gradient(145deg, #eef2f6 0%, #d2dae4 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  border-bottom: 1.5px solid rgba(24, 32, 44, 0.16) !important;
+  box-shadow:
+    0 3px 6px rgba(24, 32, 44, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  color: var(--text-metal-primary) !important;
+}
+
+.quick-pill,
+.popular-tag-pill,
+.folder-tile,
+.kimi-toggle-pill,
+.kimi-quick-chip,
+.kimi-starter-chip,
+.topbar-profile-pill,
+.tag-pill,
+.kimi-ext-pill,
+.account-tab-pill {
+  border-radius: 999px !important;
+}
+
+.secondary-button:hover,
+.hero-kimi-btn:hover,
+.kimi-top-btn:not(.active):hover,
+.pill-outline-btn:hover,
+.create-folder-btn:hover,
+.quick-pill:not(.active):hover,
+.folder-tile:not(.selected):hover,
+.popular-tag-pill:not(.active):hover,
+.right-action-btn:not(.primary):hover,
+.right-cloud-sync-btn:hover,
+.top-widget-btn:hover,
+.kimi-toggle-pill:not(.active):hover,
+.kimi-starter-chip:hover,
+.kimi-quick-chip:hover,
+.nav-button:not(.active):hover,
+.phone-key-btn:hover {
+  background: linear-gradient(145deg, #f6f8fb 0%, #dce3ec 100%) !important;
+  border-color: rgba(255, 255, 255, 0.92) !important;
+  color: #0f172a !important;
+}
+
+.secondary-button:active,
+.kimi-quick-chip:active,
+.kimi-starter-chip:active,
+.quick-pill:not(.active):active,
+.popular-tag-pill:not(.active):active,
+.folder-tile:not(.selected):active,
+.phone-key-btn:active {
+  box-shadow: var(--shadow-3d-inset) !important;
+  transform: translateY(1px) !important;
+}
+
+.savings-submit-btn:disabled,
+.kimi-send-btn:disabled {
+  background: linear-gradient(145deg, #cfd6e0 0%, #bfc8d4 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.45) !important;
+  color: #5b6778 !important;
+  box-shadow: none !important;
+  opacity: 0.88 !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. ANODIZED GUNMETAL 3D (Active Tabs, Primary Buttons, Model Badge, User Chat)
+   -------------------------------------------------------------------------- */
+.primary-button,
+.hero-cta-btn,
+.sidebar-primary-add-btn,
+.kimi-send-btn:not(:disabled),
+.nav-button.active,
+.quick-pill.active,
+.folder-tile.selected,
+.popular-tag-pill.active,
+.kimi-top-btn.active,
+.kimi-toggle-pill.active,
+.view-mode-btn.active,
+.page-num-btn.active,
+.page-show-all-btn.active,
+.account-tab-pill.active,
+.tablet-tools-toggle-btn.active,
+.quick-tool-card.primary-tool,
+.right-action-btn.primary,
+.profile-open-downloads-btn,
+.download-btn-primary.win-btn,
+.cal-action-lock,
+.keep-btn-save,
+.kimi-aws-pill,
+.jongjang-token-stat-tile.is-primary,
+.kimi-msg-row.is-user .kimi-msg-bubble,
+.phone-pin-dot.filled,
+.toast-message {
+  background: var(--gunmetal-active) !important;
+  border: 1px solid var(--gunmetal-border) !important;
+  color: #f8fafc !important;
+  box-shadow: var(--shadow-gunmetal) !important;
+}
+
+.primary-button:hover,
+.hero-cta-btn:hover,
+.sidebar-primary-add-btn:hover,
+.kimi-send-btn:hover:not(:disabled),
+.quick-tool-card.primary-tool:hover,
+.right-action-btn.primary:hover,
+.profile-open-downloads-btn:hover {
+  background: var(--gunmetal-active-hover) !important;
+  border-color: #4f5b6d !important;
+  transform: translateY(-1px) !important;
+}
+
+.kimi-msg-row.is-user .kimi-msg-meta strong,
+.kimi-msg-row.is-user .kimi-msg-text,
+.quick-tool-card.primary-tool strong,
+.quick-tool-card.primary-tool span,
+.jongjang-token-stat-tile.is-primary strong,
+.toast-message span,
+.toast-close-btn {
+  color: #f8fafc !important;
+}
+
+.jongjang-token-stat-tile.is-primary span,
+.jongjang-token-stat-tile.is-primary small {
+  color: rgba(226, 232, 240, 0.82) !important;
+}
+
+.nav-button.active .nav-count-badge,
+.folder-tile.selected .folder-count-badge,
+.account-tab-pill.active .account-tab-count {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #f8fafc !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. CYAN STATUS HIGHLIGHTS (Key Live Indicators Only)
+   -------------------------------------------------------------------------- */
+.live-dot,
+.live-blink-dot,
+.right-live-dot,
+.notif-green-dot,
+.tablet-tools-dot {
+  background: var(--accent-cyan) !important;
+  box-shadow: var(--accent-cyan-glow) !important;
+}
+
+.kimi-conn-pill {
+  background: linear-gradient(145deg, #eef2f6 0%, #d2dae4 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.7) !important;
+  color: var(--text-metal-secondary) !important;
+}
+
+.kimi-conn-pill.status-ready,
+.savings-sync-badge {
+  background: linear-gradient(145deg, #e8f6fd 0%, #d3ecf9 100%) !important;
+  border: 1px solid rgba(14, 165, 233, 0.52) !important;
+  color: #0369a1 !important;
+  box-shadow: 0 2px 8px rgba(14, 165, 233, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+/* --------------------------------------------------------------------------
+   8. PIN GATE & MODALS (Machined Matte Silver Shells)
+   -------------------------------------------------------------------------- */
+.phone-gate-container {
+  background: var(--silver-bg-base) !important;
+}
+
+.phone-mockup-frame,
+.editor-modal,
+.detail-modal,
+.download-modal-card,
+.account-modal-card,
+.soft-confirm-modal,
+.calendar-card,
+.calculator-card,
+.weather-card,
+.jongjang-manual-modal {
+  background: var(--silver-panel) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow:
+    0 24px 56px rgba(15, 20, 28, 0.28),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1.5px 0 var(--rim-dark) !important;
+  color: var(--text-metal-primary) !important;
+}
+
+.phone-brand-title .brand-text-gradient {
+  background: linear-gradient(135deg, #181e26 0%, #4a5565 50%, #171b21 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+.phone-logo-badge,
+.phone-live-pill {
+  background: var(--silver-card) !important;
+  border: 1px solid rgba(255, 255, 255, 0.75) !important;
+  box-shadow: var(--shadow-3d-card) !important;
+}
+
+/* --------------------------------------------------------------------------
+   9. MATTE SILVER SCROLLBAR
+   -------------------------------------------------------------------------- */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #c2cad4;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #9aa5b4, #7c8899);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #7f8c9d, #606d7e);
+}
+
+/* --------------------------------------------------------------------------
+   10. MOBILE & TABLET RESPONSIVE GUARD (Zero Horizontal Overflow, 120FPS Touch)
+   -------------------------------------------------------------------------- */
+@media (max-width: 1023px) {
+  .main-content {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
+  .sidebar,
+  .right-sidebar {
+    border-radius: 0 !important;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .prompt-card,
+  .stat-card,
+  .category-visual-card,
+  .quick-tool-card:not(.primary-tool),
+  .ai-suite-card,
+  .savings-hero,
+  .savings-form-card,
+  .savings-history-card,
+  .savings-accounts-section,
+  .kimi-hero-card,
+  .kimi-config-card,
+  .kimi-chat-board,
+  .kimi-composer-card {
+    box-shadow:
+      0 4px 10px rgba(24, 32, 44, 0.13),
+      inset 0 1px 0 var(--rim-light),
+      inset 0 -1px 0 rgba(24, 32, 44, 0.10) !important;
+  }
+
+  .card-glass-btn,
+  .passbook-seal,
+  .drawer-backdrop-overlay {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  button:active,
+  .nav-button:active,
+  .quick-pill:active,
+  .folder-tile:active,
+  .favorite-btn-overlay:active {
+    transform: scale(0.96) !important;
+    transition-duration: 0.06s !important;
+  }
+}
