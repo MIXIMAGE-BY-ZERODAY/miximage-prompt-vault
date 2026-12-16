@@ -124,21 +124,128 @@ const popularTools = [
   'Ideogram',
 ]
 
-// รายการลิงก์เว็บและเครื่องมือในเครือ MIX-IMAGE เรียงตามลำดับจากบนลงล่างตามที่ผู้ใช้กำหนด
+// รายการลิงก์เว็บและเครื่องมือในเครือ MIX-IMAGE (ตรวจจากหน้าเว็บจริงครบทุกเครื่องมือ)
 export const externalLinksTopToBottom = [
-  { id: 'piscopy', label: 'piscopy300dpi.netlify.app', sub: 'PIS COPY 300DPI', url: 'https://piscopy300dpi.netlify.app/', color: 'green', icon3d: '11_category-image' },
-  { id: 'zeroday-gh', label: 'woon-miximage.github.io/zeroday-mastering', sub: 'ZERODAY MASTERING', url: 'https://woon-miximage.github.io/zeroday-mastering/', color: 'cyan', icon3d: '56_ai-microphone' },
-  { id: 'beatsync', label: 'beatsync-studio-v2.netlify.app', sub: 'BEATSYNC STUDIO V2', url: 'https://beatsync-studio-v2.netlify.app/', color: 'purple', icon3d: '50_ai-video' },
-  { id: 'miximage-studio', label: 'miximage-art-audio.github.io/miximage-studio', sub: 'MIXIMAGE STUDIO', url: 'https://miximage-art-audio.github.io/miximage-studio/', color: 'orange', icon3d: '53_ai-studio' },
-  { id: 'ai-online', label: 'miximageai.online', sub: 'MIXIMAGE AI ONLINE', url: 'https://miximageai.online/', color: 'green', icon3d: '57_ai-magic' },
-  { id: 'zeroday-net', label: 'zeroday-mastering.netlify.app', sub: 'ZERODAY (NETLIFY)', url: 'https://zeroday-mastering.netlify.app/', color: 'blue', icon3d: '13_category-music' },
-  { id: 'music', label: 'mix-music.netlify.app', sub: 'MIX-MUSIC AI', url: 'https://mix-music.netlify.app/', color: 'purple', icon3d: '49_ai-music' },
-  { id: 'lyric', label: 'miximage-lyric.netlify.app', sub: 'MIXIMAGE LYRIC', url: 'https://miximage-lyric.netlify.app/', color: 'orange', icon3d: '52_ai-writing' },
-  { id: 'id-house', label: 'id-house.netlify.app', sub: 'ID-HOUSE STUDIO', url: 'https://id-house.netlify.app/', color: 'green', icon3d: '36_workspace-image' },
-  { id: 'card', label: 'miximagecard.netlify.app', sub: 'MIXIMAGE CARD', url: 'https://miximagecard.netlify.app/', color: 'blue', icon3d: '38_finance-wallet' },
-  { id: 'art', label: 'miximageart.netlify.app', sub: 'MIXIMAGE ART', url: 'https://miximageart.netlify.app/', color: 'purple', icon3d: '48_ai-image' },
-  { id: 'one', label: 'miximage.one', sub: 'MIXIMAGE ONE', url: 'https://miximage.one/', color: 'cyan', icon3d: '16_category-design-ui' },
-  { id: 'shop', label: 'miximage.shop', sub: 'MIXIMAGE SHOP', url: 'https://miximage.shop/', color: 'orange', icon3d: '42_finance-savings' },
+  {
+    id: 'piscopy',
+    sub: 'ทำภาพหน้างานศพ 300DPI',
+    label: 'จัดกรอบ แต่งภาพ คำนวณอายุ พร้อมพิมพ์ 300 DPI',
+    url: 'https://piscopy300dpi.netlify.app/',
+    color: 'green',
+    icon3d: '11_category-image',
+  },
+  {
+    id: 'zeroday-gh',
+    sub: 'ZeroDay Mastering Pro',
+    label: 'สตูดิโอมาสเตอริงเสียงโปร & ดาวน์โหลดสื่อ (ZFM)',
+    url: 'https://woon-miximage.github.io/zeroday-mastering/',
+    color: 'cyan',
+    icon3d: '56_ai-microphone',
+  },
+  {
+    id: 'beatsync',
+    sub: 'ReverseLoop Studio v2',
+    label: 'สร้างวิดีโอเล่นย้อนกลับ & ลูป Boomerang ไวสูง',
+    url: 'https://beatsync-studio-v2.netlify.app/',
+    color: 'purple',
+    icon3d: '50_ai-video',
+  },
+  {
+    id: 'ai-online',
+    sub: 'MIX Mekha เรดาร์ฝนสด',
+    label: 'เรดาร์กลุ่มฝน 25 สถานี พยากรณ์อากาศ & PM2.5',
+    url: 'https://miximageai.online/',
+    color: 'green',
+    icon3d: '57_ai-magic',
+  },
+  {
+    id: 'lyric',
+    sub: 'Lyric Poster Generator',
+    label: 'สร้างโปสเตอร์เนื้อเพลง 6 ธีม ส่งออก A4 300 DPI',
+    url: 'https://miximage-lyric.netlify.app/',
+    color: 'orange',
+    icon3d: '52_ai-writing',
+  },
+  {
+    id: 'card',
+    sub: 'จัดวางภาพหลายช่อง 300DPI',
+    label: 'เรียงภาพ/นามบัตร 2P–10P พร้อมเส้นมาร์กตัด',
+    url: 'https://miximagecard.netlify.app/',
+    color: 'blue',
+    icon3d: '36_workspace-image',
+  },
+  {
+    id: 'one',
+    sub: 'Prompt Studio & Vault',
+    label: 'ระบบสร้างและจัดเก็บพรอมต์ AI ส่วนตัว (PIN 4 หลัก)',
+    url: 'https://miximage.one/',
+    color: 'cyan',
+    icon3d: '16_category-design-ui',
+  },
+  {
+    id: 'shop',
+    sub: 'MIX IMAGE Shop',
+    label: 'หน้าร้านรูปติดบัตร รีทัช ซ่อมภาพเก่า & เพลง AI',
+    url: 'https://miximage.shop/',
+    color: 'orange',
+    icon3d: '42_finance-savings',
+  },
+  {
+    id: 'shop-card',
+    sub: 'นามบัตรดิจิทัล & พอร์ต',
+    label: 'โปรไฟล์ MIX NATTANONT ผลงานออกแบบ & เพลงตัวอย่าง',
+    url: 'https://card.miximage.shop/',
+    color: 'blue',
+    icon3d: '38_finance-wallet',
+  },
+  {
+    id: 'shop-art',
+    sub: 'Before & After 3D Studio',
+    label: 'สร้างภาพเทียบก่อน-หลัง 5 สไตล์ ใส่ลายน้ำชัด 4K',
+    url: 'https://art.miximage.shop/',
+    color: 'purple',
+    icon3d: '48_ai-image',
+  },
+  {
+    id: 'mix-ai-music-new',
+    sub: 'Songwriting Studio AI',
+    label: 'สตูดิโอแต่งเพลง AI ส่วนตัว MIX IMAGE (PIN 6 หลัก)',
+    url: 'https://miximage-by-zeroday.github.io/MIX-AI-MUSIC-NEW/',
+    color: 'purple',
+    icon3d: '49_ai-music',
+  },
+  {
+    id: 'pulsesync-studio',
+    sub: 'PulseSync Studio',
+    label: 'ทำวิดีโอซิงก์เพลงและคลื่นสเปกตรัมตามเบส 60 FPS',
+    url: 'https://artskmz777.github.io/pulsesync-studio/',
+    color: 'cyan',
+    icon3d: '13_category-music',
+  },
+  {
+    id: 'miximage-sync-studio',
+    sub: 'MixImage Sync Studio',
+    label: 'ระบบเรนเดอร์วิดีโอซิงก์เบสและคลื่นเสียง (PIN 6 หลัก)',
+    url: 'https://miximage-by-zeroday.github.io/miximage-sync-studio/',
+    color: 'orange',
+    icon3d: '53_ai-studio',
+  },
+  {
+    id: 'zeroday-m-console',
+    sub: 'ZERODAY-M AI Mastering',
+    label: 'คอนโซลมาสเตอริงเพลง AI อัตโนมัติในคลิกเดียว',
+    url: 'https://miximage-by-zeroday.github.io/zeroday-m-ai-mastering-console/',
+    color: 'blue',
+    icon3d: '56_ai-microphone',
+  },
+  {
+    id: 'a4-doc-crop',
+    sub: 'ครอปเอกสารลง A4 300DPI',
+    label: 'จัดวางบัตรประชาชน/ทะเบียนบ้านลง A4 ใส่สำเนาถูกต้อง',
+    url: 'https://miximage-a4doccrop.netlify.app/',
+    color: 'green',
+    icon3d: '11_category-image',
+  },
 ]
 
 const emptyForm = {
@@ -1152,7 +1259,7 @@ const Sidebar = memo(function Sidebar({
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`sidebar-link-btn accent-${link.color}`}
-                  title={`เปิด ${link.url}`}
+                  title={`${link.sub} — ${link.label} (${link.url})`}
                 >
                   <ThreeDIcon name={link.icon3d || '53_ai-studio'} size={24} />
                   <div className="sidebar-link-text">
@@ -7571,8 +7678,8 @@ function App() {
                 >
                   <div className="qt-icon teal"><ThreeDIcon name="50_ai-video" size={42} fallback="sparkles" /></div>
                   <div className="qt-info">
-                    <strong>ตัดต่อวิดีโอ</strong>
-                    <span>BeatSync Studio v2</span>
+                    <strong>วิดีโอย้อนกลับ</strong>
+                    <span>ReverseLoop Studio v2</span>
                   </div>
                 </a>
                 <a
@@ -7650,7 +7757,7 @@ function App() {
               <div className="ai-suite-grid">
                 {[
                   { id: '48_ai-image', title: 'AI สร้างภาพ (Image Gen)', sub: 'GPT Image 2.5 / Adobe Firefly', url: 'https://miximageai.online/' },
-                  { id: '49_ai-music', title: 'AI สร้างเพลง (Music Gen)', sub: 'Suno AI v6 / แต่งทำนองและเนื้อร้อง', url: 'https://mix-music.netlify.app/' },
+                  { id: '49_ai-music', title: 'AI สร้างเพลง (Music Gen)', sub: 'Songwriting Studio AI / แต่งทำนองและเนื้อร้อง', url: 'https://miximage-by-zeroday.github.io/MIX-AI-MUSIC-NEW/' },
                   { id: '50_ai-video', title: 'AI วิดีโอ (Video Studio)', sub: 'Flow / Omi / ตัดต่อคลิปอัตโนมัติ', url: 'https://www.canva.com/' },
                   { id: '56_ai-microphone', title: 'AI เสียงพากย์ (Voice Synth)', sub: 'สังเคราะห์เสียงพูดและแคปชัน', url: 'https://mix-captions.netlify.app/' },
                   { id: '52_ai-writing', title: 'AI เขียนสคริปต์ (Copywriting)', sub: 'ร่างเนื้อเพลง บทความ และสคริปต์', url: 'https://miximage-lyric.netlify.app/' },
@@ -7696,6 +7803,7 @@ function App() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className={`sidebar-link-btn accent-${link.color}`}
+                    title={`${link.sub} — ${link.label} (${link.url})`}
                   >
                     <span className="sidebar-link-3d-icon">
                       <ThreeDIcon name={link.icon3d} size={28} />
@@ -7896,6 +8004,7 @@ function App() {
                     target="_blank"
                     rel="noopener noreferrer"
                     className={`sidebar-link-btn accent-${link.color}`}
+                    title={`${link.sub} — ${link.label} (${link.url})`}
                   >
                     <span className="sidebar-link-3d-icon">
                       <ThreeDIcon name={link.icon3d} size={28} />

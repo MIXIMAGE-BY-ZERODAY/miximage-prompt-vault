@@ -705,6 +705,23 @@ body,
   color: #ffffff !important;
 }
 
+.profile-links-grid .sidebar-link-text {
+  gap: 0.16rem;
+}
+
+.profile-links-grid .sidebar-link-text strong {
+  color: var(--text-metal-primary) !important;
+}
+
+.profile-links-grid .sidebar-link-text span {
+  white-space: normal !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  line-height: 1.32 !important;
+  color: var(--text-metal-secondary) !important;
+}
+
 /* --------------------------------------------------------------------------
    10. MOBILE & TABLET RESPONSIVE GUARD (Zero Horizontal Overflow, 120FPS Touch)
    -------------------------------------------------------------------------- */
