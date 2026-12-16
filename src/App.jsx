@@ -160,9 +160,9 @@ export const externalLinksTopToBottom = [
   },
   {
     id: 'lyric',
-    sub: 'Lyric Poster Generator',
-    label: 'สร้างโปสเตอร์เนื้อเพลง 6 ธีม ส่งออก A4 300 DPI',
-    url: 'https://miximage-lyric.netlify.app/',
+    sub: 'MIX Lyric Studio',
+    label: 'สตูดิโอทำโปสเตอร์ & เอกสารเนื้อเพลง Suno ส่งออกคมชัด',
+    url: 'https://lyric.miximage.shop/',
     color: 'orange',
     icon3d: '52_ai-writing',
   },
@@ -245,6 +245,14 @@ export const externalLinksTopToBottom = [
     url: 'https://miximage-a4doccrop.netlify.app/',
     color: 'green',
     icon3d: '11_category-image',
+  },
+  {
+    id: 'music-brief',
+    sub: 'ใบรับงานผลิตเพลง (A4)',
+    label: 'ฟอร์มรับบรีฟทำเพลง 1 หน้า A4 คำนวณมัดจำ & ส่งออก JPG/PDF',
+    url: './tools/music-brief.html',
+    color: 'orange',
+    icon3d: '31_workspace-document',
   },
 ]
 
@@ -1491,11 +1499,11 @@ const RightSidebar = memo(function RightSidebar({
                 <ThreeDIcon name="48_ai-image" size={26} />
                 <span>สร้างภาพ AI</span>
               </a>
-              <a href="https://mix-music.netlify.app/" target="_blank" rel="noopener noreferrer" className="right-ai-tile">
+              <a href="https://miximage-by-zeroday.github.io/MIX-AI-MUSIC-NEW/" target="_blank" rel="noopener noreferrer" className="right-ai-tile">
                 <ThreeDIcon name="49_ai-music" size={26} />
                 <span>Suno AI v6</span>
               </a>
-              <a href="https://miximage-lyric.netlify.app/" target="_blank" rel="noopener noreferrer" className="right-ai-tile">
+              <a href="https://lyric.miximage.shop/" target="_blank" rel="noopener noreferrer" className="right-ai-tile">
                 <ThreeDIcon name="52_ai-writing" size={26} />
                 <span>เขียนสคริปต์</span>
               </a>
@@ -7760,7 +7768,7 @@ function App() {
                   { id: '49_ai-music', title: 'AI สร้างเพลง (Music Gen)', sub: 'Songwriting Studio AI / แต่งทำนองและเนื้อร้อง', url: 'https://miximage-by-zeroday.github.io/MIX-AI-MUSIC-NEW/' },
                   { id: '50_ai-video', title: 'AI วิดีโอ (Video Studio)', sub: 'Flow / Omi / ตัดต่อคลิปอัตโนมัติ', url: 'https://www.canva.com/' },
                   { id: '56_ai-microphone', title: 'AI เสียงพากย์ (Voice Synth)', sub: 'สังเคราะห์เสียงพูดและแคปชัน', url: 'https://mix-captions.netlify.app/' },
-                  { id: '52_ai-writing', title: 'AI เขียนสคริปต์ (Copywriting)', sub: 'ร่างเนื้อเพลง บทความ และสคริปต์', url: 'https://miximage-lyric.netlify.app/' },
+                  { id: '52_ai-writing', title: 'AI เขียนสคริปต์ (Copywriting)', sub: 'MIX Lyric Studio • โปสเตอร์เนื้อเพลง & สคริปต์', url: 'https://lyric.miximage.shop/' },
                   { id: '53_ai-studio', title: 'AI Creative Studio', sub: 'ศูนย์กลางระบบสร้างสรรค์ MIX-IMAGE', url: 'https://miximageai.online/' },
                   { id: '54_ai-cloud', title: 'Firebase Cloud Sync', sub: 'ซิงค์คลังพรอมต์แบบเรียลไทม์', url: 'https://miximage-by-zeroday.github.io/miximage-prompt-vault/' },
                   { id: '55_ai-google-drive', title: 'Google Drive Storage', sub: 'พื้นที่จัดเก็บไฟล์งานและเรฟเฟอเรนซ์', url: 'https://drive.google.com/' },
