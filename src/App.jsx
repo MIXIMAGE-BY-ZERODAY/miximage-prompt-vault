@@ -250,7 +250,7 @@ export const externalLinksTopToBottom = [
     id: 'music-brief',
     sub: 'ใบรับงานผลิตเพลง (A4)',
     label: 'ฟอร์มรับบรีฟทำเพลง 1 หน้า A4 คำนวณมัดจำ & ส่งออก JPG/PDF',
-    url: './tools/music-brief.html',
+    url: 'https://brief.miximage.shop/',
     color: 'orange',
     icon3d: '31_workspace-document',
   },
