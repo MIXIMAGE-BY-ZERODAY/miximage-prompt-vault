@@ -169,7 +169,7 @@ export const DEFAULT_PERSONA_MODULES = [
 1. **สรุปแกะสเปกโฟเรนซิก (ภาษาไทย กระชับ แยก Facts ที่เห็นจริง):** Subject/Pose • Wardrobe/Material • Camera/Lens/Framing • Lighting 3D • Color/Environment/Style
 2. **Master Reproducible Prompt (English — 1 บล็อกสมบูรณ์ เข้มข้น เรียงลำดับน้ำหนักคำถูกต้อง พร้อมคัดลอกเจนซ้ำได้ทันที)**
 3. **Targeted Negative Prompt (English — กันเพี้ยนเฉพาะจุดของภาพนี้)**
-4. **จุดล็อก & ตัวแปรทำซ้ำ + `<PROMPT_JSON>`:** แนบ `<PROMPT_JSON>` ครบทุกฟิลด์ (ระบุ \`aspectRatio\`, \`tool\`, \`category\`, \`tags\`, \`notes\` สรุปสเปกเลนส์/แสง/ตัวแปรสลับได้) เพื่อให้ลูกพี่กดบันทึกลงคลังใน 1 คลิก`,
+4. **จุดล็อก & ตัวแปรทำซ้ำ + \`<PROMPT_JSON>\`:** แนบ \`<PROMPT_JSON>\` ครบทุกฟิลด์ (ระบุ \`aspectRatio\`, \`tool\`, \`category\`, \`tags\`, \`notes\` สรุปสเปกเลนส์/แสง/ตัวแปรสลับได้) เพื่อให้ลูกพี่กดบันทึกลงคลังใน 1 คลิก`,
   },
 ]
 
