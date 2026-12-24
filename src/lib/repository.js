@@ -185,7 +185,7 @@ const isSupportedImageFile = (file) =>
         /\.(jpe?g|png|webp|gif|bmp|avif|jfif)$/i.test(file.name || ''))
   )
 
-export const fileToLocalPreview = (file, maxSide = 760) => new Promise((resolve, reject) => {
+export const fileToLocalPreview = (file, maxSide = 760, quality = 0.78) => new Promise((resolve, reject) => {
   if (!isSupportedImageFile(file)) {
     reject(new Error('ไฟล์นี้ไม่ใช่ภาพที่รองรับ'))
     return
@@ -204,7 +204,7 @@ export const fileToLocalPreview = (file, maxSide = 760) => new Promise((resolve,
       canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
       const ctx = canvas.getContext('2d')
       ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-      resolve(canvas.toDataURL('image/jpeg', 0.78))
+      resolve(canvas.toDataURL('image/jpeg', quality))
     } finally {
       URL.revokeObjectURL(objectUrl)
     }
@@ -530,7 +530,14 @@ export const deleteCloudAccount = async (id) => {
 // =====================================================================
 
 const PERSONA_COLLECTION = 'persona_modules'
-const LOCAL_PERSONA_KEY = 'mix-image-prompt-vault.persona-db.v1'
+const LOCAL_PERSONA_KEY = 'mix-image-prompt-vault.persona-db.v2'
+const DEPRECATED_PERSONA_IDS = new Set([
+  '01-persona-jongjang',
+  '02-working-style-sop',
+  '03-user-profile-mix-nattanon',
+  '04-suno-soul-music-playbook',
+  '05-suno-v6-master-manual',
+])
 
 const normalizePersonaModule = (id, data = {}) => ({
   id,
@@ -555,7 +562,11 @@ export const readLocalPersonaModules = (fallbackModules = []) => {
     if (!raw) return fallbackModules
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed) || parsed.length === 0) return fallbackModules
-    const map = new Map(parsed.map((m) => [m.id, normalizePersonaModule(m.id, m)]))
+    const map = new Map()
+    for (const m of parsed) {
+      if (!m?.id || DEPRECATED_PERSONA_IDS.has(m.id)) continue
+      map.set(m.id, normalizePersonaModule(m.id, m))
+    }
     for (const def of fallbackModules) {
       if (!map.has(def.id)) map.set(def.id, normalizePersonaModule(def.id, def))
     }
@@ -599,9 +610,23 @@ export const saveCloudPersonaModule = async (mod) => {
 export const loadCloudPersonaModules = async (defaultModules = []) => {
   const snap = await getDocs(collection(db, PERSONA_COLLECTION))
   const existingMap = new Map()
+  const deprecatedToDelete = []
   snap.docs.forEach((d) => {
+    if (DEPRECATED_PERSONA_IDS.has(d.id)) {
+      deprecatedToDelete.push(d.id)
+      return
+    }
     existingMap.set(d.id, normalizePersonaModule(d.id, d.data()))
   })
+
+  // Prune deprecated heavy Suno/v1 persona docs from Firestore so the app stays lightweight
+  if (deprecatedToDelete.length > 0) {
+    await Promise.all(
+      deprecatedToDelete.map((oldId) =>
+        deleteDoc(doc(db, PERSONA_COLLECTION, oldId)).catch(() => {})
+      )
+    )
+  }
 
   // Seed any missing default modules into Firestore idempotently
   const missing = defaultModules.filter((def) => !existingMap.has(def.id))

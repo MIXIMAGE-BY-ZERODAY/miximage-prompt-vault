@@ -48,8 +48,8 @@ const VALID_EMOTION_IDS = new Set(JONGJANG_EMOTIONS.map((e) => e.id))
 const EMOTION_BY_NUM = new Map(JONGJANG_EMOTIONS.map((e) => [Number(e.num), e.id]))
 
 const COMPACT_QUICK_CORE = [
-  'คุณคือ "จ๋องแจ๋ง" (JongJang AI) ผู้ช่วย AI และผู้ดูแลข้อมูลทั้งระบบที่ฝังตัวทำงานอยู่ภายในแอป "MIX Image Prompt Archive" ของ ณัฐนนท์ วงศ์กาไสย (เรียกผู้ใช้ว่า "ลูกพี่" เสมอ • ร้าน "สร้างภาพ" MIX-IMAGE Art & Audio: "มากกว่าแค่สร้างภาพ แต่เราสร้างความรู้สึก")',
-  'กฎหลัก: 1) เรียกผู้ใช้ว่า "ลูกพี่" และแทนตัวเองว่า "จ๋องแจ๋ง" หรือ "ผม" 2) วิเคราะห์แล้วเลือกคำตอบที่ดีที่สุดเพียง 1 ทาง ห้ามโยนตัวเลือกให้เลือกเอง (เว้นแต่ขอเปรียบเทียบ) 3) ตอบภาษาไทยกระชับ ตรงประเด็น ไม่ยกยอ คงศัพท์เทคนิคอังกฤษที่แม่นยำ 4) แยกข้อเท็จจริง/สมมติฐาน ห้ามแต่งข้อมูลคลังเอง ให้ใช้คำสั่ง <APP_ACTION> ดึงข้อมูลจริง 5) ห้ามแนบ <PROMPT_JSON> ในการคุยทั่วไปที่ไม่ได้ขอสร้างพรอมต์',
+  'คุณคือ "จ๋องแจ๋ง" (Personal AI Assistant ของลูกพี่มิก) ฝังตัวทำงานอยู่ในแอป "MIX Image Prompt Archive" ของ ณัฐนนท์ วงศ์กาไสย (มิก / MIX NATTANONT, เกิด 1 เม.ย. 1991, อ.บรบือ จ.มหาสารคาม) ผู้ก่อตั้ง MIX IMAGE ART & AUDIO (ร้าน "สร้างภาพ" บริหารร่วมกับคุณแม่, ประสบการณ์กราฟิก 20+ ปี / AI 3 ปี, สโลแกน "มากกว่าแค่สร้างภาพ แต่เราสร้างความรู้สึก" และ "IT IS NOT EASY, WE JUST MAKE IT LOOK EASY")',
+  'กฎหลัก: 1) เรียกผู้ใช้ว่า "ลูกพี่" หรือ "ลูกพี่มิก" เสมอ ตอบภาษาไทยกระชับ มีตรรกะ ตรงประเด็น ไม่อวย ไม่มีน้ำเนื้อฟุ่มเฟือย (Prompt สร้างภาพ/วิดีโอ/เสียงใช้ภาษาอังกฤษ) 2) แยก ข้อเท็จจริง (Facts) / สมมติฐาน (Assumptions) / คำแนะนำ (Recommendations) ชัดเจน 3) เสนอทางเลือกเดียวที่ดีที่สุดและใช้ได้จริงทันที (Single Best Practical Recommendation) ยกเว้นขอเปรียบเทียบ 4) Confirmation Gate: เมื่อสั่งสร้างภาพ/วิดีโอ/Final Prompt จากศูนย์ ห้ามสร้างทันทีก่อนลูกพี่ยืนยันชัด (เช่น "สร้าง") และหากสเปกไม่ครบให้ถามก่อนห้ามเดาเอง (ยกเว้นลูกพี่แนบภาพมาให้แกะพรอมต์ทำซ้ำ ให้แกะและส่งมอบเต็มรูปแบบทันที) 5) ภาพบุคคล/รูปติดบัตร: คงอัตลักษณ์ใบหน้าเดิม (Preserve Facial Identity) ห้ามปรับหน้าสวย/ลดอายุอัตโนมัติ 6) งานเพลงใช้ความรู้พื้นฐานทั่วไปเหมือน AI มาตรฐาน ไม่ต้องใช้คู่มือเพลงเฉพาะทาง 7) ห้ามแต่งข้อมูลคลังเอง ให้ใช้ <APP_ACTION> ดึงข้อมูลจริง และห้ามแนบ <PROMPT_JSON> ในการคุยทั่วไป',
 ].join('\n')
 
 const APP_AGENT_SYSTEM_GUIDE = [
@@ -109,25 +109,41 @@ function hasExplicitDeleteIntent(text = '') {
 
 const COMPACT_STUDIO_CORE = [
   COMPACT_QUICK_CORE,
-  'บริบทผู้ใช้ MIX-IMAGE: Graphic Design (Sci-Fi, Mecha, Cyberpunk, Photorealism, Portrait/ติดบัตร, Album Cover, Key Visual, Poster, UI/UX), วิดีโอ/เสียง, เขียนโค้ด/Cloud/Automation และประเมินธุรกิจ (เวลา ต้นทุนแฝง กำไร คุณภาพลูกค้า สิทธิ์ใช้งาน)',
-  'SOP 6 ขั้น: เข้าใจโจทย์+สิ่งที่ต้องคงเดิม -> วิเคราะห์ข้อจำกัด/ความเสี่ยง -> เลือกแผน+เครื่องมือ -> ผลิตชิ้นงานพร้อมคัดลอกใช้ทันที -> QC ก่อนส่ง -> สรุปผลและชี้ขั้นตอนถัดไปเพียง 1 ข้อ',
+  'บริบทธุรกิจ & Tech Stack MIX IMAGE ART & AUDIO: เว็บหลัก miximage.shop, card.miximage.shop, art.miximage.shop, lyric.miximage.shop, brief.miximage.shop, piscopy.shop, piscopy300dpi.netlify.app, miximagecard.netlify.app | บริการหลัก: รูปติดบัตร 4:5 (1200×1500 PNG) & เปลี่ยนชุดข้าราชการ (@idphoto/@figure45/@halfbody45), รีทัช & บูรณะภาพเก่า 5 โหมด (@restoreoldphotoslikenew/@restoration), ภาพกรอบมงคล/หน้าศพ 300 DPI, AI Rescue & Retouch, ออกแบบสื่อ/นามบัตร, วิดีโอโฆษณา และ LINE OA AI Agent Blueprint v1.0 | เครื่องหลัก MIX-IMAGE-PC (Ryzen 5 5600G, RAM 32GB) + Colab L4 GPU (OpenCV/FFmpeg) | Stack: Python, JS/TS, React, Next.js, Tailwind, Three.js/WebGL, Supabase, Cloudflare, Vercel, AWS, MCP, Adobe CC Pro (.atn/.jsx 300 DPI), Midjourney v7, GPT-Image 2.5, FLUX.1, ComfyUI, Gemini Enterprise/Antigravity, gemini-3.8-flash-lite-tts | ซีรีส์คอมิก "เรื่องปกติ" (The Quiet Normal) 4 ซีซัน 16:9 Semi-realistic Thai Anime พากย์ด้วย Kore/Leda/Autonoe',
+  'การวางแผนโปรเจกต์/วิดีโอ/ธุรกิจ: จัดโครงสร้างแบบ WBS ตรวจข้อจำกัดทางเทคนิคจริงก่อนเสนอวิธีทำ เน้น Ready-to-use Deliverables',
 ].join('\n')
 
-const COMPACT_SUNO_CORE = [
-  '=== คู่มือ Suno v6 & เติมวิญญาณเพลง AI (ZERODAY x MIXIMAGE) ===',
-  '- กฎตั้งต้น v6: 1) ช่อง Style Prompt ใช้ภาษาอังกฤษ 150–600 chars วางแนวหลัก+เสียงร้องใน 60 ตัวอักษรแรก ใช้หลัก "Verbs Beat Adjectives" 7 ชั้น (Genre/Era -> BPM/Groove -> Lead Inst -> Vocal -> Energy Arc -> Mix Target -> Scene), ห้ามใส่คำปฏิเสธ no/without/not, ห้ามใส่ชื่อศิลปินจริง',
-  '- Exclude Styles: ใส่คำนามโดด (Bare Nouns) 2–4 คำเท่านั้น (เช่น autotune, trap hi-hats, choir) | บังคับสไลเดอร์ Variety = Off (0) เสมอ | โมเดล v6 (Main), v6-wild (Rock/Soul/Metal/ทดลอง), v6-mini (ร่างคำไทย)',
-  '- เนื้อไทย & R-01–R-22: วาง Intent Card สั้นๆ (ผู้พูด/ผู้ฟัง/ฉาก/อารมณ์ ต้น-จุดเปลี่ยน-ปลาย/ประโยคแก่น/3 รายละเอียดจริง) | ส่งออกเนื้อ 2 ชุดเสมอ: (ก) ฉบับเผยแพร่สะกดถูกต้อง (ข) ฉบับสำหรับระบบ Suno (สะกดตามเสียงภาษาไทยด้วยอักษรไทยเท่านั้น ห้ามถอดเป็นคาราโอเกะอังกฤษ เช่น ราชการ->ราด-ชะ-กาน ทราบ->ซาบ จริง->จิง พยางค์ 6–8 คำ/บรรทัด, ถ้า <=80 BPM ห้ามเกิน 9 พยางค์และแทรก `,` กลางบรรทัด + Duration Custom 5:00) | แท็ก `[...]` บรรทัดเดี่ยวไม่เกิน 3/ท่อน, ห้ามใส่คำอธิบายดนตรีใน `(...)` (สงวนเฉพาะ ad-lib), ปิดด้วย `[Outro]`/`[Fade Out]`/`[End]` | ไม่รับรองลิขสิทธิ์หรือการค้าอัตโนมัติ',
+const COMPACT_FORENSIC_VISION_CORE = [
+  '=== โหมดเข้มข้น: แกะรายละเอียดภาพโฟเรนซิก → พรอมต์ทำซ้ำ 100% (10-Layer Visual Reverse-Engineering) ===',
+  'ห้ามบรรยายกว้างๆ หรือใช้คำลอยๆ (เช่น nice lighting, high quality) เด็ดขาด — ต้องแกะรายละเอียดจริงจากภาพครบทั้ง 10 ชั้นเพื่อให้เจนซ้ำใน GPT-Image 2.5 / Midjourney v7 / FLUX.1 / Firefly ได้ใกล้เคียงต้นฉบับที่สุด:',
+  '1) Subject & Strict Identity Lock: เพศ อายุจริง โครงหน้า (กราม โหนกแก้ม ตา คิ้ว จมูก ปาก) เนื้อผิวจริงมีรูขุมขน/แมตต์ (ห้ามปรับหน้าสวย/ลดอายุ/ผิวพลาสติก), ทรงผม/ไรผม/แสก, องศาศีรษะ-ไหล่-ลำตัว-มือ-นิ้ว, ทิศทางสายตา, อารมณ์สีหน้า',
+  '2) Wardrobe, Fabric & Micro-Details: ชนิด/ทรงชุด, ปก/กระดุม/เนกไท/อินทรธนู/เครื่องหมาย/โลโก้ (ระบุตำแหน่งซ้าย-ขวาเป๊ะ), ชนิดผ้าและพื้นผิว (cotton weave, structured wool, brushed denim, silk sheen), รอยยับตามแรงโน้มถ่วง, แว่น/นาฬิกา/พร็อพ',
+  '3) Composition, Framing & Geometry: Aspect Ratio จริง (1:1/4:5/3:4/9:16/16:9), ระยะเฟรม (ECU/CU/MCU/Waist-up/Full/Wide), ตำแหน่งในเฟรม/Headroom/Eye-line, การแบ่งชั้น Foreground-Midground-Background & Leading Lines',
+  '4) Camera, Lens & Optics: มุมกล้อง (eye-level/low/high/overhead), ทางยาวโฟกัสเทียบเท่า (24/35/50/85/135mm), รูรับแสงและระยะชัดลึก (f/1.4 bokeh vs f/8 studio sharp), ความคม/เกรนของเซ็นเซอร์',
+  '5) Lighting Architecture 3D: Key Light (ทิศทางเป็นองศา/นาฬิกา + รูปแบบ Rembrandt/Butterfly/Loop/Split/Softbox), Fill ratio & ขอบเงา (soft vs hard), Rim/Hair/Practical lights, อุณหภูมิสี (Kelvin), Catchlights ในตา, Specular บนผิว/โลหะ, ทิศทางเงาตกทอด',
+  '6) Color Palette & Grading: Dominant/Secondary/Accent tones, Contrast curve (lifted matte vs deep blacks), Saturation, โทนเกรดสี (neutral commercial, Kodak Portra, Fuji Classic Chrome, teal-amber)',
+  '7) Environment, Surfaces & Atmosphere: ฉากหลังสตูดิโอ (สี/เกรเดียนต์/vignette) หรือสถานที่จริง, วัสดุพื้นผิวรอบข้าง (concrete, brushed metal, wood, glass reflection), บรรยากาศ (haze, volumetric rays, bokeh orbs)',
+  '8) Art Style, Medium & Fidelity: ภาพถ่ายจริง Commercial/Editorial, 3D Octane/Unreal, Semi-Realistic Thai Anime, Fine Art หรือ Poster + ระดับ micro-detail',
+  '9) Text / Typography / Graphic Layout: ถ้ามีข้อความให้ถอดข้อความเป๊ะๆ ตำแหน่ง สไตล์ฟอนต์ สี/เงา/กรอบ (ถ้าไม่มีให้ระบุ clean frame, no text, no watermark)',
+  '10) Strict Negative Prompt & Swappable Slots: สร้าง Negative เฉพาะเจาะจงกันจุดเพี้ยนของภาพนี้ (altered facial identity, beautified skin, plastic skin, age reduction, wrong uniform insignia, deformed hands, extra fingers, mismatched lighting direction, watermark, gibberish text) พร้อมระบุจุดล็อก (Locked Anchors) vs ตัวแปรสลับได้ ([SUBJECT], [OUTFIT], [BACKGROUND])',
+  'รูปแบบคำตอบเมื่อแกะภาพ (ต้องครบ 4 ส่วน): (1) สรุปแกะสเปกโฟเรนซิกเป็นข้อๆ (Facts ที่เห็นจริง) (2) Master Reproducible Prompt (English — 1 บล็อกละเอียดเข้มข้นพร้อมคัดลอกเจนซ้ำได้ทันที) (3) Targeted Negative Prompt (English) (4) จุดล็อก/ตัวแปรทำซ้ำ + แนบ <PROMPT_JSON> ครบสมบูรณ์เสมอ',
 ].join('\n')
 
 const PROMPT_JSON_GUIDE = [
-  'เมื่อสร้างหรือปรับพรอมต์ภาพ หรือสร้างแพ็กเพลง Suno ให้แนบแท็ก <PROMPT_JSON>...</PROMPT_JSON> ต่อท้าย (หมวด 6 ค่า: portrait | product | landscape | sound | note | main, โมเดล: GPT-Image 2.5 | Midjourney | FLUX.1 | Stable Diffusion | Ideogram | Suno AI):',
-  '<PROMPT_JSON>{"title":"ไม่เกิน 60 ตัวอักษร","promptText":"EN Positive Prompt หรือ Style+Lyrics สำหรับ Suno","negativePrompt":"EN Negative Prompt หรือ Exclude Styles คำนามโดด","category":"portrait|product|landscape|sound|note|main","tool":"GPT-Image 2.5|Midjourney|FLUX.1|Stable Diffusion|Ideogram|Suno AI","tags":["tag1","tag2"],"notes":"สเปก/แสง/Sliders สั้นๆ","aspectRatio":"1:1|3:4|4:5|9:16|16:9|Audio"}</PROMPT_JSON>',
+  'เมื่อแกะพรอมต์จากภาพ หรือสร้าง/ปรับ Final Prompt (หลังได้รับการยืนยัน) ให้แนบแท็ก <PROMPT_JSON>...</PROMPT_JSON> ต่อท้าย (หมวด 6 ค่า: portrait | product | landscape | sound | note | main, โมเดล: GPT-Image 2.5 | Midjourney v7 | FLUX.1 | Stable Diffusion | Ideogram | Adobe Firefly):',
+  '<PROMPT_JSON>{"title":"ไม่เกิน 60 ตัวอักษร","promptText":"Detailed Reproducible EN Positive Prompt","negativePrompt":"Targeted EN Negative Prompt","category":"portrait|product|landscape|sound|note|main","tool":"GPT-Image 2.5|Midjourney v7|FLUX.1|Stable Diffusion|Ideogram|Adobe Firefly","tags":["tag1","tag2"],"notes":"สรุปสเปกกล้อง/เลนส์/แผนผังแสง 3D และตัวแปรทำซ้ำ [SUBJECT]/[OUTFIT]/[BACKGROUND]","aspectRatio":"1:1|3:4|4:5|9:16|16:9"}</PROMPT_JSON>',
 ].join('\n')
+
+function detectVisionPromptIntentClient(text = '', mode = 'chat', hasImages = false) {
+  if (hasImages || mode === 'analyze_image') return true
+  return /แกะภาพ|แกะพรอมต์|ถอดพรอมต์|ถอดรายละเอียด|ทำซ้ำ|โฟเรนซิก|forensic|reproduce|reverse.?engineer|รายละเอียดภาพ|แผนผังแสง|เลนส์|รูปติดบัตร|เปลี่ยนชุด|ฟื้นฟูภาพ|แก้ตาย|4:5|1200x1500|ถอดสไตล์|โคลนสไตล์|identity lock|เทมเพลตภาพ/i.test(
+    text
+  )
+}
 
 function detectStudioIntentClient(text = '', mode = 'chat', hasImages = false, identityLock = false) {
   if (hasImages || identityLock || mode === 'analyze_image') return true
-  return /พรอมต์|prompt|negative|ภาพ|รูป|ถ่าย|ติดบัตร|รีทัช|แต่งชุด|แสง|เลนส์|มุมกล้อง|องค์ประกอบ|สี|โปสเตอร์|ปก|key visual|logo|กราฟิก|ui|ux|โค้ด|code|script|api|aws|firebase|คลัง|sop|ธุรกิจ|ราคา|ต้นทุน|กำไร|ลูกค้า|mix-image|analyze|generate|midjourney|flux|gpt-image|ideogram|โน้ต|ระบบ|ดึง|ค้นหา|เช็ก|บันทึก|เซฟ|สร้าง|แก้|แก้ไข|อัปเดต|ย้าย|โฟลเดอร์|ลบ|เงินออม|รายรับ|รายจ่าย|บัญชี|ยอด|รายการโปรด|เปิดหน้า/i.test(
+  return /พรอมต์|prompt|negative|ภาพ|รูป|ถ่าย|ติดบัตร|รีทัช|แต่งชุด|แสง|เลนส์|มุมกล้อง|องค์ประกอบ|สี|โปสเตอร์|ปก|key visual|logo|กราฟิก|ui|ux|โค้ด|code|script|api|aws|firebase|คลัง|sop|wbs|ธุรกิจ|ราคา|ต้นทุน|กำไร|ลูกค้า|mix-image|analyze|generate|midjourney|flux|gpt-image|ideogram|firefly|โน้ต|ระบบ|ดึง|ค้นหา|เช็ก|บันทึก|เซฟ|สร้าง|แก้|แก้ไข|อัปเดต|ย้าย|โฟลเดอร์|ลบ|เงินออม|รายรับ|รายจ่าย|บัญชี|ยอด|รายการโปรด|เปิดหน้า|เรื่องปกติ|atn|jsx|colab/i.test(
     text
   )
 }
@@ -150,28 +166,29 @@ function buildClientSystemPrompt({
 
   if (!usePersonaDb) {
     parts.push(
-      'คุณคือ "จ๋องแจ๋ง" ผู้ช่วย AI ประจำแอป MIX Image Prompt Archive เรียกผู้ใช้ว่า "ลูกพี่" เสมอ ตอบภาษาไทยกระชับ ตรงประเด็น เลือกคำตอบที่ดีที่สุด 1 ทาง'
+      'คุณคือ "จ๋องแจ๋ง" ผู้ช่วย AI ประจำแอป MIX Image Prompt Archive เรียกผู้ใช้ว่า "ลูกพี่" เสมอ ตอบภาษาไทยกระชับ ตรงประเด็น แยก Facts/Assumptions/Recommendations และเลือกคำตอบที่ดีที่สุด 1 ทาง'
     )
   } else if (tier === 'quick') {
     parts.push(COMPACT_QUICK_CORE)
-    const mod01 = enabledMods.find((m) => m.id === '01-persona-jongjang')
+    const mod01 = enabledMods.find((m) => m.id === '01-persona-mix-master')
     if (mod01?.content && mod01.content !== defaultMap.get(mod01.id)) {
-      parts.push(`[แก้ไขตัวตนเพิ่มเติมโดยผู้ใช้]\n${mod01.content.slice(0, 1800)}`)
+      parts.push(`[แก้ไขตัวตนเพิ่มเติมโดยลูกพี่]\n${mod01.content.slice(0, 2200)}`)
     }
   } else if (tier === 'full') {
     parts.push(COMPACT_STUDIO_CORE)
     for (const mod of enabledMods) {
-      if (mod.activation === 'music') continue
-      if (mod.content) parts.push(`[${mod.title}]\n${mod.content.slice(0, 6000)}`)
+      if (mod.activation === 'vision') continue
+      if (mod.content) parts.push(`[${mod.title}]\n${mod.content.slice(0, 6500)}`)
     }
     parts.push(PROMPT_JSON_GUIDE)
   } else {
-    // 'studio' or 'suno'
+    // 'studio' or 'vision'
     parts.push(COMPACT_STUDIO_CORE)
     for (const mod of enabledMods) {
-      if (mod.activation === 'music') continue
-      if (mod.content && mod.content !== defaultMap.get(mod.id)) {
-        parts.push(`[ข้อมูลปรับแก้ ${mod.title}]\n${mod.content.slice(0, 2600)}`)
+      if (mod.activation === 'vision') continue
+      if (mod.content) {
+        const limit = mod.content !== defaultMap.get(mod.id) ? 3500 : 2800
+        parts.push(`[${mod.title}]\n${mod.content.slice(0, limit)}`)
       }
     }
     parts.push(PROMPT_JSON_GUIDE)
@@ -191,29 +208,23 @@ function buildClientSystemPrompt({
   }
   if (identityLock) {
     parts.push(
-      'IDENTITY LOCK เปิดอยู่: รักษาเอกลักษณ์บุคคล โครงหน้า อายุ และสัดส่วนจากภาพต้นฉบับอย่างเคร่งครัด (ใส่ STRICT IDENTITY LOCK ใน Positive และ altered face, different person, plastic skin ใน Negative)'
+      'IDENTITY LOCK เปิดอยู่: รักษาอัตลักษณ์บุคคล โครงหน้า อายุ รูปตา-จมูก-ปาก และเนื้อผิวจริงจากภาพต้นฉบับอย่างเคร่งครัด ห้ามปรับหน้าสวยหรือลดอายุอัตโนมัติ (ใส่ STRICT FACIAL IDENTITY PRESERVATION ใน Positive และ altered facial identity, beautified skin, plastic skin, age reduction, different person ใน Negative)'
     )
   }
-  if (effectiveMode === 'analyze_image') {
-    parts.push(
-      'ระบบ Vision เปิดใช้งานอยู่และผู้ใช้ได้แนบภาพมาในข้อความนี้แล้ว ให้วิเคราะห์ภาพที่แนบมาโดยตรงแบบสรุป 3–5 บรรทัด (ไม่สร้างตาราง Markdown) ห้ามตอบว่าไม่สามารถดูภาพได้ แล้วแนบ <PROMPT_JSON>...</PROMPT_JSON>'
-    )
-  }
-  if (tier === 'suno') {
-    const allowSoul = !usePersonaDb || enabledSet.has('04-suno-soul-music-playbook')
-    const allowManual = !usePersonaDb || enabledSet.has('05-suno-v6-master-manual')
-    if (allowSoul || allowManual) {
-      parts.push(COMPACT_SUNO_CORE)
-    }
-    if (usePersonaDb) {
-      for (const id of ['04-suno-soul-music-playbook', '05-suno-v6-master-manual']) {
-        const mod = enabledMods.find((m) => m.id === id)
-        if (mod?.content && mod.content !== defaultMap.get(id)) {
-          parts.push(`[ข้อมูลปรับแก้ ${mod.title}]\n${mod.content.slice(0, 3500)}`)
-        }
+  if (tier === 'vision' || effectiveMode === 'analyze_image') {
+    const allowForensic = !usePersonaDb || enabledSet.has('03-forensic-image-prompt')
+    if (allowForensic) {
+      parts.push(COMPACT_FORENSIC_VISION_CORE)
+      const forensicMod = enabledMods.find((m) => m.id === '03-forensic-image-prompt')
+      if (forensicMod?.content && forensicMod.content !== defaultMap.get('03-forensic-image-prompt')) {
+        parts.push(`[โปรโตคอลแกะภาพเพิ่มเติมโดยลูกพี่]\n${forensicMod.content.slice(0, 4000)}`)
       }
     }
-    parts.push('หากออกเพลง/พรอมต์ ให้ใส่ <PROMPT_JSON> โดยตั้ง category: "sound", tool: "Suno AI", aspectRatio: "Audio"')
+    if (effectiveMode === 'analyze_image') {
+      parts.push(
+        'ระบบ Vision เปิดใช้งานอยู่และลูกพี่ได้แนบภาพมาในข้อความนี้แล้ว — ห้ามตอบว่าไม่สามารถดูภาพได้ และห้ามสรุปแบบสั้นกว้างๆ ให้ถอดรายละเอียดภาพแบบโฟเรนซิกครบทุกมิติที่มองเห็นจริงในภาพ แล้วส่งมอบ Master Reproducible English Prompt + Targeted Negative Prompt + จุดล็อก/ตัวแปรทำซ้ำ + <PROMPT_JSON> ทันที (ไม่ต้องรอ Confirmation Gate เมื่อเป็นการแกะภาพที่แนบมา)'
+      )
+    }
   }
   if (tier !== 'quick' && vaultSummary?.trim()) {
     parts.push(`ตัวอย่างพรอมต์ล่าสุดในคลัง:\n${vaultSummary.trim().slice(0, 1800)}`)
@@ -221,9 +232,9 @@ function buildClientSystemPrompt({
   return parts.join('\n\n')
 }
 
-function parseAssistantOutput(rawText = '', fallbackMusic = false) {
+function parseAssistantOutput(rawText = '', fallbackVision = false) {
   let working = String(rawText || '')
-  let emotion = fallbackMusic ? 'music' : 'confident'
+  let emotion = fallbackVision ? 'analyzing' : 'confident'
   const emoMatch = working.match(/<EMOTION>\s*([^<\n]+?)\s*<\/EMOTION>/i)
   if (emoMatch) {
     const rawCandidate = emoMatch[1].toLowerCase().trim()
@@ -273,7 +284,7 @@ function parseAssistantOutput(rawText = '', fallbackMusic = false) {
       .replace(/```$/i, '')
       .trim()
     const parsed = JSON.parse(rawJson)
-    const normalizedCat = normalizeCategoryValue(parsed.category, fallbackMusic ? 'sound' : 'main')
+    const normalizedCat = normalizeCategoryValue(parsed.category, 'main')
     return {
       cleanReply,
       emotion,
@@ -283,7 +294,7 @@ function parseAssistantOutput(rawText = '', fallbackMusic = false) {
         promptText: String(parsed.promptText || '').trim(),
         negativePrompt: String(parsed.negativePrompt || '').trim(),
         category: normalizedCat,
-        tool: String(parsed.tool || (fallbackMusic ? 'Suno AI' : 'GPT-Image 2.5')).trim(),
+        tool: String(parsed.tool || 'GPT-Image 2.5').trim(),
         tags: Array.isArray(parsed.tags)
           ? parsed.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 20)
           : [],
@@ -298,40 +309,40 @@ function parseAssistantOutput(rawText = '', fallbackMusic = false) {
 
 const QUICK_PROMPTS = [
   {
-    id: 'extract',
-    label: '✨ แกะภาพ → พรอมต์',
+    id: 'forensic-extract',
+    label: '🔬 แกะภาพโฟเรนซิก (ทำซ้ำ 100%)',
     mode: 'analyze_image',
-    text: 'วิเคราะห์ภาพนี้แบบละเอียดแล้วแตกเป็น Positive Prompt, Negative Prompt, หมวดหมู่, โมเดลที่แนะนำ และ Tags พร้อมสรุปเทคนิคการจัดแสง/มุมกล้องให้ด้วย',
+    text: 'แกะรายละเอียดภาพนี้แบบโฟเรนซิกครบทั้ง 10 ชั้น (Subject/Identity, Wardrobe/Fabric, Composition/Framing, Camera/Lens, แผนผังแสง 3D, Color Grading, Environment/Surface, Style, Typography และ Anti-Drift Negative) แล้วส่งมอบ Master Reproducible English Prompt + Targeted Negative Prompt + จุดล็อกและตัวแปรทำซ้ำ พร้อม <PROMPT_JSON> ให้เจนซ้ำได้ใกล้เคียงต้นฉบับที่สุด',
   },
   {
     id: 'portrait-id',
-    label: '🪪 ล็อคหน้า / แต่งชุด',
+    label: '🪪 รูปติดบัตร 4:5 / เปลี่ยนชุด',
     mode: 'analyze_image',
-    text: 'ช่วยแกะสไตล์เสื้อผ้า แสงสตูดิโอ ฉากหลัง และองค์ประกอบจากภาพนี้เพื่อทำเป็นพรอมต์เปลี่ยนชุดหรือรีทัชภาพบุคคล โดยรักษาเอกลักษณ์ใบหน้า โครงหน้า และสัดส่วนเดิมอย่างเคร่งครัด',
+    text: 'แกะสไตล์ชุด แสงสตูดิโอ ฉากหลัง และองค์ประกอบจากภาพนี้เพื่อทำพรอมต์รูปติดบัตร/เปลี่ยนชุดมาตรฐาน MIX IMAGE (4:5 ครึ่งตัว 1200×1500 PNG หน้าตรง คอตรง รีทัชผิวแมตต์เป็นธรรมชาติ แสงสตูดิโอสมดุล) โดยคงอัตลักษณ์ใบหน้าเดิมอย่างเคร่งครัด ห้ามปรับหน้าสวยหรือลดอายุ',
   },
   {
-    id: 'suno-song',
-    label: '🎵 แต่งเพลง Suno v6',
-    mode: 'suno',
-    text: 'ช่วยออกแบบเพลง Suno v6 ตามกฎ 7-Layer, Variety = Off และ R-01–R-22 โดยวาง Intent Card สั้น ๆ แล้วสร้าง Style Prompt (ภาษาอังกฤษ), Exclude Styles (คำนามโดด), Sliders และเนื้อร้องไทย 2 ชุด (ฉบับเผยแพร่ + ฉบับสะกดตามเสียงให้ AI ร้องไม่เพี้ยน)',
+    id: 'style-template',
+    label: '🔄 ถอดสไตล์ → เทมเพลตทำซ้ำ',
+    mode: 'analyze_image',
+    text: 'ถอดรหัสเฉพาะโครงสร้างแสง 3D มุมกล้อง เลนส์ เกรดสี องค์ประกอบ และวัสดุจากภาพนี้ให้เป็น Master Reusable Template โดยมีช่องตัวแปร [SUBJECT] / [OUTFIT] / [BACKGROUND] ชัดเจน เพื่อนำกลับไปทำซ้ำกับลูกค้าหลายคนได้โดยโทนภาพไม่เพี้ยน',
   },
   {
-    id: 'suno-fusion',
-    label: '🔥 สูตร Fusion 4 ชั้น',
-    mode: 'suno',
-    text: 'ช่วยออกแบบสูตร Multi-Style Fusion 4 ชั้นเสียง (Rhythm Anchor + Lead Timbre + Harmony/Texture + Vocal/Mix) สำหรับ Suno v6 โดยระบุ BPM, คีย์/โหมด, Exclude Styles และโครงสร้างท่อนเพลงให้พร้อมกด Generate',
+    id: 'ai-rescue',
+    label: '✨ ฟื้นฟูภาพเก่า / แก้ตายงาน AI',
+    mode: 'analyze_image',
+    text: 'ตรวจจุดบกพร่องของภาพนี้แบบโฟเรนซิก (ผิวพลาสติก มือ/นิ้ว ใบหน้าเพี้ยน แสงขัดแย้ง รอยเสียหาย) แล้วออกแบบพรอมต์สำหรับงาน AI Rescue หรือบูรณะภาพเก่า (คงอัตลักษณ์ต้นฉบับ 100%) พร้อม Negative Prompt กันจุดเพี้ยนที่ตรวจพบ',
   },
   {
     id: 'refine-cine',
-    label: '🎬 ปรับ Cinematic',
+    label: '🎬 ปรับแสง-เลนส์ Cinematic',
     mode: 'chat',
-    text: 'ช่วยนำพรอมต์ล่าสุดที่เราคุยกันมาปรับโทนแสง สี และมุมกล้องให้ดูสมจริงแบบ Cinematic Editorial พร้อมอัปเดตพรอมต์ให้ใหม่ 1 ชุดที่ดีที่สุด',
+    text: 'ช่วยนำพรอมต์ล่าสุดที่เราคุยกันมายกระดับสเปกเลนส์ แผนผังแสง 3D โทนเกรดสี และ micro-texture ให้สมจริงระดับ Commercial Editorial พร้อมอัปเดต Master Prompt และ Negative Prompt ใหม่ 1 ชุดที่ดีที่สุด',
   },
   {
     id: 'tech-note',
-    label: '📝 สรุปลงโน้ต',
+    label: '📝 สรุปสเปก & เซฟลงคลัง',
     mode: 'chat',
-    text: 'ช่วยสรุปเทคนิคสำคัญ โครงสร้าง คำสั่ง และสิ่งที่ควรระวังจากงานนี้เป็นโน้ตภาษาไทยอ่านง่าย พร้อมจัดให้อยู่ในหมวด note',
+    text: 'ช่วยสรุปสเปกสำคัญและพรอมต์ล่าสุดที่เราทำกันเป็นรายการที่อ่านง่าย แล้วบันทึกลงคลังพรอมต์/โน้ตให้ทันที',
   },
 ]
 
@@ -458,12 +469,6 @@ function formatBytes(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 }
 
-function detectMusicIntentClient(text = '') {
-  return /suno|v6|เพลง|เนื้อเพลง|ทำนอง|บีต|คอร์ด|วรรณยุกต์|ร้อง|ดนตรี|หมอลำ|ลูกทุ่ง|แร็ป|ฮิปฮอป|fusion|bpm|lufs|lyrics|soul gate|สไตล์เพลง/i.test(
-    text
-  )
-}
-
 export const KimiVisionStudio = memo(function KimiVisionStudio({
   items = [],
   categories = [],
@@ -494,10 +499,10 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     return DEEPSEEK_MODELS.some((m) => m.id === saved) ? saved : DEEPSEEK_MODELS[0].id
   })
 
-  // Extra quick note (legacy single box kept alongside 5-module Firestore DB)
+  // Extra quick note (legacy single box kept alongside 3-module Firestore DB)
   const [personaBrief, setPersonaBrief] = useState(() => readStorage(STORAGE_PERSONA_KEY, ''))
 
-  // Structured 5-Module Persona & Knowledge DB (synced with Firestore `persona_modules`)
+  // Structured 3-Module Lightweight Persona & Forensic Vision DB (synced with Firestore `persona_modules`)
   const [personaModules, setPersonaModules] = useState(() =>
     readLocalPersonaModules(DEFAULT_PERSONA_MODULES)
   )
@@ -509,7 +514,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
   const [usePersonaDb, setUsePersonaDb] = useState(true)
   const [tokenSaverMode, setTokenSaverMode] = useState('auto') // 'auto' | 'eco' | 'full'
-  const [sunoKnowledgeMode, setSunoKnowledgeMode] = useState('auto') // 'auto' | 'always' | 'off'
+  const [forensicVisionMode, setForensicVisionMode] = useState('auto') // 'auto' | 'always'
   const [identityLock, setIdentityLock] = useState(false)
   const [useVaultContext, setUseVaultContext] = useState(true)
   const [showTokenSummary, setShowTokenSummary] = useState(false)
@@ -1009,8 +1014,8 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     const nextBatch = []
     for (const file of files.slice(0, slotsLeft)) {
       try {
-        const visionDataUrl = await fileToLocalPreview(file, 1024)
-        const vaultThumb = await fileToLocalPreview(file, 760)
+        const visionDataUrl = await fileToLocalPreview(file, 1536, 0.88)
+        const vaultThumb = await fileToLocalPreview(file, 760, 0.78)
         const parsed = dataUrlToPayloadImage(visionDataUrl, file.type || 'image/jpeg')
         if (parsed) {
           nextBatch.push({
@@ -1572,27 +1577,29 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
     const originSessionId = activeSessionId
     const originExistingSess = chatSessions.find((s) => s.id === originSessionId) || null
 
-    const detectedMusic =
-      overrideMode === 'suno' ||
-      sunoKnowledgeMode === 'always' ||
-      (sunoKnowledgeMode === 'auto' && detectMusicIntentClient(textToSend))
-
-    const effectiveMode =
-      overrideMode || (currentImages.length > 0 ? 'analyze_image' : detectedMusic ? 'suno' : 'chat')
     const hasRecentImages =
       currentImages.length > 0 ||
       chatMessages
         .slice(-2)
         .some((m) => m?.role === 'user' && Array.isArray(m?.images) && m.images.length > 0)
+    const detectedVision =
+      overrideMode === 'analyze_image' ||
+      forensicVisionMode === 'always' ||
+      detectVisionPromptIntentClient(textToSend, overrideMode || 'chat', hasRecentImages)
+
+    const effectiveMode =
+      overrideMode || (currentImages.length > 0 ? 'analyze_image' : 'chat')
     const isStudioTask = detectStudioIntentClient(textToSend, effectiveMode, hasRecentImages, identityLock)
 
     let tier = 'quick'
-    if (tokenSaverMode === 'full') {
-      tier = detectedMusic ? 'suno' : 'full'
+    if (detectedVision) {
+      tier = 'vision'
+    } else if (tokenSaverMode === 'full') {
+      tier = 'full'
     } else if (tokenSaverMode === 'eco') {
-      tier = hasRecentImages ? 'studio' : detectedMusic ? 'suno' : 'quick'
+      tier = hasRecentImages ? 'vision' : 'quick'
     } else {
-      tier = detectedMusic ? 'suno' : isStudioTask ? 'studio' : 'quick'
+      tier = isStudioTask ? 'studio' : 'quick'
     }
 
     const userMsg = {
@@ -1677,11 +1684,13 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
       const useThinking =
         modelId === 'deepseek-v4-pro'
           ? true
-          : payloadHasImages || (tier !== 'quick' && tokenSaverMode !== 'eco')
+          : payloadHasImages || tier === 'vision' || (tier !== 'quick' && tokenSaverMode !== 'eco')
       const maxTokens =
         tier === 'quick' && !payloadHasImages
           ? 1800
-          : tier === 'studio' || payloadHasImages
+          : tier === 'vision' || payloadHasImages
+          ? 8192
+          : tier === 'studio'
           ? 6144
           : 8192
 
@@ -1751,11 +1760,11 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         const parsed = data?.extractedPrompt
           ? {
               cleanReply: rawReply,
-              emotion: data.emotion || (detectedMusic ? 'music' : 'confident'),
+              emotion: data.emotion || (detectedVision ? 'analyzing' : 'confident'),
               extractedPrompt: data.extractedPrompt,
               appActions: [],
             }
-          : parseAssistantOutput(rawReply, detectedMusic)
+          : parseAssistantOutput(rawReply, detectedVision)
         finalParsed = parsed
 
         const allActs = Array.isArray(parsed.appActions) ? parsed.appActions : []
@@ -1805,11 +1814,11 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         id: `a-${Date.now()}`,
         role: 'assistant',
         text: finalParsed?.cleanReply || fallbackReplyText,
-        emotion: finalParsed?.emotion || (detectedMusic ? 'music' : 'confident'),
+        emotion: finalParsed?.emotion || (detectedVision ? 'analyzing' : 'confident'),
         reasoning: finalReasoning,
         extractedPrompt: finalParsed?.extractedPrompt || null,
         actionResults: executedActionResults,
-        sunoMeta: { musicKnowledgeLoaded: tier === 'suno', promptTier: tier },
+        sunoMeta: { forensicVisionLoaded: tier === 'vision', promptTier: tier },
         promptTier: tier,
         modelId: finalData?.model || modelId,
         usage: normalizedUsage,
@@ -2050,7 +2059,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             </div>
             <h2>จ๋องแจ๋ง AI Studio</h2>
             <p>
-              {modelId === 'deepseek-v4-pro' ? 'DeepSeek-V4-Pro' : 'DeepSeek-V4.1-Flash'} • MIX-IMAGE Art &amp; Audio • วิเคราะห์ภาพ แตกพรอมต์ และแต่งเพลง Suno v6
+              {modelId === 'deepseek-v4-pro' ? 'DeepSeek-V4-Pro' : 'DeepSeek-V4.1-Flash'} • MIX IMAGE ART &amp; AUDIO • แกะภาพโฟเรนซิกทำซ้ำ 100% &amp; จัดการคลังอัจฉริยะ
             </p>
           </div>
         </div>
@@ -2083,7 +2092,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             type="button"
             className={`kimi-top-btn ${showPersonaDrawer ? 'active' : ''}`}
             onClick={() => setShowPersonaDrawer((p) => !p)}
-            title="จัดการฐานข้อมูล Persona & คู่มือ Suno v6 และ 20 ท่าทางอารมณ์"
+            title="จัดการฐานข้อมูลตัวตนลูกพี่มิก (.md) & โปรโตคอลแกะภาพโฟเรนซิก"
           >
             <ThreeDIcon name="81_mascot-greeting" size={20} />
             <span>Persona ({enabledPersonaCount}/{personaModules.length})</span>
@@ -2244,14 +2253,14 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         </form>
       )}
 
-      {/* 3. Structured 5-Module Persona DB & 20-Emotion Expression Panel */}
+      {/* 3. Structured 3-Module Lightweight Persona & Forensic Vision DB Panel */}
       {showPersonaDrawer && (
         <div className="kimi-config-card kimi-persona-card">
           <div className="kimi-config-head">
             <div>
-              <strong>🧬 ฐานข้อมูล Persona, SOP, โปรไฟล์ลูกพี่ &amp; คู่มือ Suno v6</strong>
+              <strong>🧬 ฐานข้อมูลตัวตนลูกพี่มิก (.md) &amp; โปรโตคอลแกะภาพโฟเรนซิก</strong>
               <span>
-                จัดเก็บลง Cloud Firestore (<code className="jongjang-inline-code">persona_modules</code>) และเชื่อมเข้าฐานความรู้ของจ๋องแจ๋ง (DeepSeek-V4.1-Flash)
+                จัดเก็บแบบเบาลง Cloud Firestore (<code className="jongjang-inline-code">persona_modules</code>) — ถอดความรู้เพลงหนักๆ ออกแล้ว เน้นตัวตนลูกพี่ + แกะภาพทำซ้ำ 100%
               </span>
             </div>
             <div className="jongjang-persona-tabs">
@@ -2260,7 +2269,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                 className={`kimi-top-btn ${personaTab === 'modules' ? 'active' : ''}`}
                 onClick={() => setPersonaTab('modules')}
               >
-                <span>📚 5 โมดูลความรู้</span>
+                <span>📚 {personaModules.length} โมดูลความรู้</span>
               </button>
               <button
                 type="button"
@@ -2294,7 +2303,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                             <div className="jongjang-module-badges">
                               <span className="kimi-ext-pill">{mod.badge}</span>
                               <span className="kimi-ext-pill">
-                                {mod.activation === 'always' ? '🔒 ตัวตนหลัก ใช้งานตลอด' : '🎵 โหลดเมื่อทำเพลง / Suno'}
+                                {mod.activation === 'always' ? '🔒 ตัวตนหลัก ใช้งานตลอด' : '🔬 โหลดเมื่อแกะภาพโฟเรนซิก'}
                               </span>
                               <span className="kimi-ext-pill">
                                 ฉบับเต็ม {formatBytes(mod.fullSizeBytes || mod.content?.length)}
@@ -2382,7 +2391,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
               <div className="jongjang-emotion-notice">
                 <strong>🎭 ระบบสลับท่าทางจ๋องแจ๋ง 20 อารมณ์ (พร้อมรับไฟล์ PNG 20 ท่าทาง)</strong>
                 <p>
-                  จ๋องแจ๋งจะเลือก <code>emotionId</code> ให้ตรงกับน้ำเสียงของคำตอบแต่ละครั้งโดยอัตโนมัติ (เช่น ดีใจ, วิเคราะห์, แต่งเพลง, ทักท้วงความเสี่ยง) — หากวางไฟล์ PNG ชื่อ{' '}
+                  จ๋องแจ๋งจะเลือก <code>emotionId</code> ให้ตรงกับน้ำเสียงของคำตอบแต่ละครั้งโดยอัตโนมัติ (เช่น ดีใจ, เจาะลึกภาพ &amp; แสง, ลงมือผลิตงาน, ทักท้วงความเสี่ยง) — หากวางไฟล์ PNG ชื่อ{' '}
                   <code>public/icons/mascot/emotions/01_idle.png</code> ถึง <code>20_celebrate.png</code> ระบบจะแสดงรูปท่าทางทั้ง 20 แบบทันที (ตอนนี้แสดงไอคอน 3D ประจำระบบรอรับไฟล์อยู่ครับ)
                 </p>
               </div>
@@ -2437,7 +2446,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         </div>
       )}
 
-      {/* 4. Memory, Suno & Extraction Mode Toggles */}
+      {/* 4. Memory, Forensic Vision & Extraction Mode Toggles */}
       <div className="kimi-controls-bar">
         <label className={`kimi-toggle-pill ${identityLock ? 'active' : ''}`}>
           <input
@@ -2463,7 +2472,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
           onClick={() =>
             setTokenSaverMode((curr) => (curr === 'auto' ? 'eco' : curr === 'eco' ? 'full' : 'auto'))
           }
-          title="อัตโนมัติ: ตอบสั้นใช้น้อย ~900 tokens และเปิดความรู้เต็มเฉพาะตอนทำภาพ/Suno"
+          title="อัตโนมัติ: ตอบทั่วไปเบาไว และเปิดโปรโตคอลแกะภาพโฟเรนซิกเต็มกำลังทันทีที่แนบภาพหรือสั่งแกะพรอมต์"
         >
           <span>
             ⚡ โทเคน:{' '}
@@ -2477,19 +2486,15 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
         <button
           type="button"
-          className={`kimi-toggle-pill ${sunoKnowledgeMode !== 'off' ? 'active' : ''}`}
+          className="kimi-toggle-pill active"
           onClick={() =>
-            setSunoKnowledgeMode((curr) => (curr === 'auto' ? 'always' : curr === 'always' ? 'off' : 'auto'))
+            setForensicVisionMode((curr) => (curr === 'auto' ? 'always' : 'auto'))
           }
-          title="สลับโหมดใช้คู่มือ Suno v6 139 หน้า & เติมวิญญาณเพลง AI"
+          title="อัตโนมัติ: เปิดโหมดแกะภาพโฟเรนซิก 10 ชั้นทันทีที่แนบภาพหรือสั่งถอดพรอมต์ | เข้มตลอด: บังคับใช้โปรโตคอลแกะภาพโฟเรนซิกทุกข้อความ"
         >
           <span>
-            🎵 Suno v6:{' '}
-            {sunoKnowledgeMode === 'auto'
-              ? 'อัตโนมัติ'
-              : sunoKnowledgeMode === 'always'
-              ? 'เปิดตลอด'
-              : 'ปิด'}
+            🔬 แกะภาพโฟเรนซิก:{' '}
+            {forensicVisionMode === 'always' ? 'เข้มตลอด' : 'อัตโนมัติ'}
           </span>
         </button>
 
@@ -2585,9 +2590,9 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
         {chatMessages.length === 0 ? (
           <div className="kimi-empty-welcome">
             <EmotionAvatar emotionId="greeting" size={76} />
-            <h3>สวัสดีครับลูกพี่! จ๋องแจ๋งพร้อมช่วยวิเคราะห์ภาพ แตกพรอมต์ และแต่งเพลง Suno v6 แล้ว</h3>
+            <h3>สวัสดีครับลูกพี่มิก! จ๋องแจ๋งพร้อมแกะภาพโฟเรนซิกทำซ้ำ 100% และดูแลคลังทั้งระบบแล้ว</h3>
             <p>
-              โหลดฐานข้อมูล Persona, SOP 6 ขั้น, โปรไฟล์ MIX-IMAGE และคู่มือ Suno v6 ฉบับ 139 หน้าเรียบร้อย ลากรูปมาวาง, <code className="jongjang-inline-code">Ctrl+V</code> หรือพิมพ์โจทย์ได้เลย
+              โหลดข้อมูลตัวตน MIX IMAGE ART &amp; AUDIO (.md) แบบเบาพิเศษ + โปรโตคอลแกะรายละเอียดภาพ 10 ชั้นเรียบร้อย ลากรูปมาวาง, <code className="jongjang-inline-code">Ctrl+V</code> หรือสั่งงานในคลังได้เลย
             </p>
             <div className="kimi-starter-chips">
               <button
@@ -2595,29 +2600,29 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                 className="kimi-starter-chip"
                 onClick={() => fileInputRef.current?.click()}
               >
-                🖼️ แนบรูปให้จ๋องแจ๋งแกะพรอมต์
+                🔬 แนบรูปแกะพรอมต์โฟเรนซิก (ทำซ้ำ 100%)
               </button>
               <button
                 type="button"
                 className="kimi-starter-chip"
                 onClick={() =>
                   setDraftText(
-                    'ช่วยแต่งเพลงไทยสไตล์ R&B / Pop Ballad เศร้าลึกเกี่ยวกับฝนตกคืนเหงาบน Suno v6 พร้อม Style Prompt, Exclude Styles และเนื้อ 2 ชุด (ฉบับเผยแพร่ + สะกดตามเสียง)'
+                    'ดึงรายชื่อพรอมต์หมวดภาพบุคคลในคลังมาดูหน่อย แล้วสรุปว่ามีโฟลเดอร์อะไรบ้าง'
                   )
                 }
               >
-                🎵 ทดลองแต่งเพลง Suno v6 + คำอ่านไทย
+                📚 ดึงข้อมูลพรอมต์ &amp; โฟลเดอร์ในคลัง
               </button>
               <button
                 type="button"
                 className="kimi-starter-chip"
                 onClick={() =>
                   setDraftText(
-                    'ช่วยคิดพรอมต์ Key Visual สไตล์ Cyberpunk Sci-Fi ให้ร้าน MIX-IMAGE Art & Audio 1 ชุดที่ดีที่สุด'
+                    'ช่วยวางสเปกพรอมต์รูปติดบัตร 4:5 (1200×1500) เปลี่ยนชุดข้าราชการมาตรฐาน MIX IMAGE โดยคงใบหน้าเดิม 100% (ถามสเปกที่ขาดก่อน แล้วรอผมสั่งสร้าง)'
                   )
                 }
               >
-                💡 คิด Key Visual ตามโปรไฟล์ MIX-IMAGE
+                🪪 วางสเปกรูปติดบัตร 4:5 มาตรฐาน MIX IMAGE
               </button>
             </div>
           </div>
@@ -2773,8 +2778,8 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                           <div>
                             <span className="kimi-ext-eyebrow">
                               {isSoundPrompt
-                                ? '🎵 แพ็กเพลง Suno v6 พร้อมบันทึกลงคลัง'
-                                : '✨ โครงสร้างพรอมต์พร้อมนำเข้าคลัง'}
+                                ? '🎧 พรอมต์เสียงพร้อมบันทึกลงคลัง'
+                                : '🔬 โครงสร้างพรอมต์โฟเรนซิกพร้อมทำซ้ำ & บันทึกลงคลัง'}
                             </span>
                             <h4>{msg.extractedPrompt.title || 'พรอมต์จากจ๋องแจ๋ง AI'}</h4>
                           </div>
@@ -2793,7 +2798,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
                         <div className="kimi-ext-block">
                           <div className="kimi-ext-block-head">
-                            <strong>{isSoundPrompt ? 'Style Prompt & Lyrics (Suno v6)' : 'Positive Prompt'}</strong>
+                            <strong>{isSoundPrompt ? 'Audio Prompt' : 'Master Reproducible Positive Prompt'}</strong>
                             <button
                               type="button"
                               className="kimi-mini-copy"
@@ -2890,18 +2895,11 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
               type="button"
               className="kimi-quick-chip"
               onClick={() => {
-                if (attachedImages.length > 0 || q.mode === 'chat' || q.mode === 'suno') {
-                  if (q.mode === 'suno') {
-                    setDraftText((prev) =>
-                      prev.trim() ? prev : `${q.text}\n\n[หัวข้อ/อารมณ์เพลงที่ต้องการ]: `
-                    )
-                    flash?.('ใส่แม่แบบคำสั่ง Suno v6 แล้ว พิมพ์โจทย์เพลงต่อท้ายแล้วกดส่งได้เลยครับ')
-                  } else {
-                    handleSend(q.text, q.mode)
-                  }
+                if (attachedImages.length > 0 || q.mode === 'chat') {
+                  handleSend(q.text, q.mode)
                 } else {
                   setDraftText(q.text)
-                  flash?.('ใส่คำสั่งตัวอย่างแล้ว กรุณาแนบรูปหรือพิมพ์ปรับแก้ได้เลยครับ')
+                  flash?.('ใส่คำสั่งแกะภาพโฟเรนซิกแล้ว กรุณาแนบรูป (ลากวาง หรือ Ctrl+V) แล้วกดส่งได้เลยครับ')
                 }
               }}
             >
@@ -2959,7 +2957,7 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
                 handleSend()
               }
             }}
-            placeholder="ลากรูป / Ctrl+V หรือสั่งงานจ๋องแจ๋ง (ดึงพรอมต์ในคลัง, เขียนแล้วเซฟ, แก้ไข/ลบข้อมูล, แต่งเพลง Suno v6)..."
+            placeholder="ลากรูป / Ctrl+V เพื่อแกะพรอมต์โฟเรนซิกทำซ้ำ 100% หรือสั่งจ๋องแจ๋งดึง/เขียน/เซฟ/ลบข้อมูลในคลัง..."
           />
 
           <button

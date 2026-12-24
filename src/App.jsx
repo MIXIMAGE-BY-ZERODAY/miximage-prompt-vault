@@ -6993,7 +6993,7 @@ function App() {
                       onClick={() => handleSelectMenu('kimi')}
                     >
                       <ThreeDIcon name="51_ai-chat" size={22} eager />
-                      <span>จ๋องแจ๋ง แกะพรอมต์ & แต่งเพลง</span>
+                      <span>จ๋องแจ๋ง แกะภาพ &amp; คลัง AI</span>
                     </button>
                     <HeroClockBadge />
                   </div>
@@ -7749,14 +7749,14 @@ function App() {
                 <div className="ai-suite-banner-text">
                   <span className="eyebrow">MIX-IMAGE AI CREATIVE SUITE</span>
                   <h2>ศูนย์รวมเครื่องมือ AI สร้างสรรค์งานภาพ เสียง วิดีโอ และโค้ด</h2>
-                  <p>เชื่อมต่อตรงสู่ จ๋องแจ๋ง AI (DeepSeek-V4.1-Flash), Suno v6, ระบบสร้างภาพ/วิดีโอ และคลังข้อมูล Cloud</p>
+                  <p>เชื่อมต่อตรงสู่ จ๋องแจ๋ง AI (DeepSeek-V4.1-Flash), ระบบแกะภาพโฟเรนซิกทำซ้ำ 100%, สร้างภาพ/วิดีโอ และคลังข้อมูล Cloud</p>
                   <button
                     type="button"
                     className="primary-button kimi-banner-launch-btn"
                     onClick={() => handleSelectMenu('kimi')}
                   >
                     <ThreeDIcon name="51_ai-chat" size={20} />
-                    <span>เปิดแชท จ๋องแจ๋ง AI (วิเคราะห์ภาพ • แต่งเพลง Suno v6)</span>
+                    <span>เปิดแชท จ๋องแจ๋ง AI (แกะภาพทำซ้ำ 100% • จัดการคลัง)</span>
                   </button>
                 </div>
                 <ThreeDIcon name="84_mascot-working" size={120} eager />
