@@ -1156,13 +1156,13 @@ const Sidebar = memo(function Sidebar({
 }) {
   const nav = [
     { id: 'home', label: 'หน้าหลัก', icon: 'home', icon3d: '01_dashboard', count: null },
+    { id: 'kimi', label: 'จ๋องแจ๋ง AI', icon: 'sparkles', icon3d: '51_ai-chat', count: null },
     { id: 'prompts', label: 'คลังพรอมต์', icon: 'prompt', icon3d: '02_prompt-library', count: totalCount },
     { id: 'categories', label: 'หมวดหมู่', icon: 'tag', icon3d: '06_tags', count: categoriesCount },
     { id: 'projects', label: 'โปรเจกต์', icon: 'folder', icon3d: '04_collections', count: foldersCount },
     { id: 'favorites', label: 'รายการโปรด', icon: 'heart', icon3d: '03_favorites', count: favoritesCount },
     { id: 'notes', label: 'โน้ตส่วนตัว', icon: 'note', icon3d: '14_category-writing', count: notesCount },
     { id: 'savings', label: 'เงินออม / บัญชี', icon: 'wallet', icon3d: '38_finance-wallet', count: null },
-    { id: 'kimi', label: 'จ๋องแจ๋ง AI', icon: 'sparkles', icon3d: '51_ai-chat', count: null },
     { id: 'ai-tools', label: 'เครื่องมือ AI', icon: 'wrench', icon3d: '53_ai-studio', count: null },
     { id: 'reports', label: 'รายงาน', icon: 'chart', icon3d: '08_analytics', count: null },
     { id: 'profile', label: 'ตั้งค่า', icon: 'settings', icon3d: '09_settings', count: null },
@@ -3765,7 +3765,7 @@ const AppDownloadModal = memo(function AppDownloadModal({
   }, [onClose])
 
   const handleCopyShareLink = async () => {
-    const url = window.location.href.split('#')[0] || 'https://miximage-by-zeroday.github.io/miximage-prompt-vault/'
+    const url = window.location.href.split('#')[0] || 'https://bot.miximage.shop/'
     await safeCopyText(url)
     setCopiedLink(true)
     flash?.('คัดลอกลิงก์เว็บแอปเรียบร้อยแล้ว')
@@ -3962,7 +3962,7 @@ const AppDownloadModal = memo(function AppDownloadModal({
                       <div className="pwa-steps-guide">
                         <div className="pwa-step-item">
                           <span className="step-num">1</span>
-                          <span>เปิดเว็บ <code>miximage-by-zeroday.github.io/miximage-prompt-vault</code> ใน Google Chrome</span>
+                          <span>เปิดเว็บ <code>bot.miximage.shop</code> ใน Google Chrome</span>
                         </div>
                         <div className="pwa-step-item">
                           <span className="step-num">2</span>
@@ -4052,7 +4052,7 @@ const AppDownloadModal = memo(function AppDownloadModal({
         <div className="download-modal-footer">
           <div className="share-web-box">
             <span className="share-label">แชร์ลิงก์เว็บแอป:</span>
-            <code className="share-url">https://miximage-by-zeroday.github.io/miximage-prompt-vault/</code>
+            <code className="share-url">https://bot.miximage.shop/</code>
             <button
               type="button"
               className="copy-share-btn"
@@ -7770,7 +7770,7 @@ function App() {
                   { id: '56_ai-microphone', title: 'AI เสียงพากย์ (Voice Synth)', sub: 'สังเคราะห์เสียงพูดและแคปชัน', url: 'https://mix-captions.netlify.app/' },
                   { id: '52_ai-writing', title: 'AI เขียนสคริปต์ (Copywriting)', sub: 'MIX Lyric Studio • โปสเตอร์เนื้อเพลง & สคริปต์', url: 'https://lyric.miximage.shop/' },
                   { id: '53_ai-studio', title: 'AI Creative Studio', sub: 'ศูนย์กลางระบบสร้างสรรค์ MIX-IMAGE', url: 'https://miximageai.online/' },
-                  { id: '54_ai-cloud', title: 'Firebase Cloud Sync', sub: 'ซิงค์คลังพรอมต์แบบเรียลไทม์', url: 'https://miximage-by-zeroday.github.io/miximage-prompt-vault/' },
+                  { id: '54_ai-cloud', title: 'Firebase Cloud Sync', sub: 'ซิงค์คลังพรอมต์แบบเรียลไทม์', url: 'https://bot.miximage.shop/' },
                   { id: '55_ai-google-drive', title: 'Google Drive Storage', sub: 'พื้นที่จัดเก็บไฟล์งานและเรฟเฟอเรนซ์', url: 'https://drive.google.com/' },
                   { id: '15_category-coding', title: 'AI Prompt Engineering', sub: 'โครงสร้างพารามิเตอร์และคำสั่งขั้นสูง', url: 'https://mix-promt.netlify.app/' },
                   { id: '57_ai-magic', title: 'AI Magic Enhance', sub: 'ปรับแต่งแสง สี และรีทัชภาพติดบัตร', url: 'https://miximage-photo.netlify.app/' },

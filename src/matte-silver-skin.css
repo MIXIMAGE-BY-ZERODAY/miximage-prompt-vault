@@ -775,3 +775,34 @@ body,
     transition-duration: 0.06s !important;
   }
 }
+
+/* DeepSeek API Key Link Button & Field Label Row */
+.kimi-api-link-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  text-decoration: none !important;
+  white-space: nowrap;
+}
+
+.kimi-field-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.kimi-inline-ext-link {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #0369a1 !important;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.kimi-inline-ext-link:hover {
+  color: #0284c7 !important;
+  text-decoration: underline;
+}

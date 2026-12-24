@@ -23,6 +23,9 @@ New-Item -Path $tempDeployDir -ItemType Directory -Force | Out-Null
 try {
     Copy-Item -Path (Join-Path $projectRoot "dist\*") -Destination $tempDeployDir -Recurse -Force
     Copy-Item -Path (Join-Path $projectRoot "dist\.nojekyll") -Destination $tempDeployDir -Force
+    if (Test-Path (Join-Path $projectRoot "dist\CNAME")) {
+        Copy-Item -Path (Join-Path $projectRoot "dist\CNAME") -Destination $tempDeployDir -Force
+    }
 
     Push-Location $tempDeployDir
     git init -b gh-pages | Out-Null
@@ -38,7 +41,7 @@ try {
     Pop-Location
 
     Write-Host "✅ Deployed to GitHub Pages successfully!" -ForegroundColor Green
-    Write-Host "🌐 Live GitHub URL: https://miximage-by-zeroday.github.io/miximage-prompt-vault/" -ForegroundColor Yellow
+    Write-Host "🌐 Live URL: https://bot.miximage.shop/" -ForegroundColor Yellow
 } finally {
     if (Test-Path $tempDeployDir) {
         Remove-Item -Path $tempDeployDir -Recurse -Force -ErrorAction SilentlyContinue

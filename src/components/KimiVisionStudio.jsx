@@ -30,6 +30,7 @@ import {
 } from '../lib/repository'
 
 const DEFAULT_DEEPSEEK_ENDPOINT = 'https://api.deepseek.com/v1/chat/completions'
+const DEEPSEEK_API_KEYS_URL = 'https://platform.deepseek.com/api_keys'
 const STORAGE_ENDPOINT_KEY = 'mix_deepseek_endpoint_v1'
 const STORAGE_API_KEY = 'mix_deepseek_api_key_v1'
 const STORAGE_MODEL_KEY = 'mix_deepseek_model_v1'
@@ -2108,6 +2109,18 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
             <span>ตั้งค่า API</span>
           </button>
 
+          {!apiKey && (
+            <a
+              href={DEEPSEEK_API_KEYS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="kimi-top-btn kimi-api-link-btn"
+              title="เปิดหน้าจัดการ DeepSeek API Keys (platform.deepseek.com)"
+            >
+              <span>🔑 รับ API DeepSeek ↗</span>
+            </a>
+          )}
+
           {chatMessages.length > 0 && (
             <button
               type="button"
@@ -2210,7 +2223,17 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
 
           <div className="kimi-config-grid">
             <label className="kimi-config-field">
-              <span>DeepSeek API Key (นำมาใส่ภายหลังได้)</span>
+              <div className="kimi-field-label-row">
+                <span>DeepSeek API Key (นำมาใส่ภายหลังได้)</span>
+                <a
+                  href={DEEPSEEK_API_KEYS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="kimi-inline-ext-link"
+                >
+                  ไปเอา Key ที่ platform.deepseek.com ↗
+                </a>
+              </div>
               <div className="kimi-passcode-row">
                 <input
                   type={showApiKey ? 'text' : 'password'}
@@ -2246,6 +2269,14 @@ export const KimiVisionStudio = memo(function KimiVisionStudio({
               <ThreeDIcon name="58_state-success" size={18} />
               <span>บันทึกการตั้งค่า DeepSeek API</span>
             </button>
+            <a
+              href={DEEPSEEK_API_KEYS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="secondary-button kimi-api-link-btn"
+            >
+              <span>🔑 ไปเอา API DeepSeek (platform.deepseek.com) ↗</span>
+            </a>
             <button type="button" className="secondary-button" onClick={() => setShowSettings(false)}>
               ซ่อนแผงตั้งค่า
             </button>
